@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Employee;
+use App\Models\EmployeeLeaveBalance;
 use App\Models\Termination;
 use App\Models\User;
 use App\Models\Utility;
@@ -50,6 +51,26 @@ class WorkFromHomeController extends Controller
         $isEmployee = $user->type === 'employee';
         $canApprove = !$isEmployee && $this->canApprove();
         $statusFilter = $request->get('status', 'All');
+        $employeeFilter = !$isEmployee ? $request->get('employee_id') : null;
+        $fromDate = $request->get('from_date');
+        $toDate = $request->get('to_date');
+
+        $applyFilters = function ($q) use ($isEmployee, $user, $employeeFilter, $fromDate, $toDate) {
+            if ($isEmployee) {
+                $q->where('employee_id', $user->employee->id ?? 0);
+            } elseif (!empty($employeeFilter)) {
+                $q->where('employee_id', $employeeFilter);
+            }
+
+            if (!empty($fromDate) && !empty($toDate)) {
+                $q->where('start_date', '<=', $toDate)
+                  ->where('end_date', '>=', $fromDate);
+            } elseif (!empty($fromDate)) {
+                $q->where('end_date', '>=', $fromDate);
+            } elseif (!empty($toDate)) {
+                $q->where('start_date', '<=', $toDate);
+            }
+        };
 
         $query = WorkFromHome::with(['employee', 'actionUser'])
             ->where('created_by', $user->creatorId())
@@ -57,9 +78,7 @@ class WorkFromHomeController extends Controller
             ->orderBy('start_date', 'desc')
             ->orderBy('id', 'desc');
 
-        if ($isEmployee) {
-            $query->where('employee_id', $user->employee->id ?? 0);
-        }
+        $applyFilters($query);
 
         if (in_array($statusFilter, ['Pending', 'Approved', 'Rejected'], true)) {
             $query->where('status', $statusFilter);
@@ -68,9 +87,7 @@ class WorkFromHomeController extends Controller
         $wfhRequests = $query->get();
 
         $countsQuery = WorkFromHome::where('created_by', $user->creatorId());
-        if ($isEmployee) {
-            $countsQuery->where('employee_id', $user->employee->id ?? 0);
-        }
+        $applyFilters($countsQuery);
         $allForCounts = $countsQuery->get(['status']);
         $counts = [
             'all'      => $allForCounts->count(),
@@ -80,21 +97,29 @@ class WorkFromHomeController extends Controller
         ];
 
         $employees = collect();
-        if ($canApprove) {
-            $terminatedIds = Termination::pluck('employee_id')->toArray();
+        if (!$isEmployee) {
+            $terminatedIds = Termination::whereNotNull('employee_id')->pluck('employee_id')->toArray();
             $employees = Employee::where('created_by', $user->creatorId())
                 ->whereNotIn('id', $terminatedIds)
                 ->orderBy('name')
                 ->get(['id', 'name']);
         }
 
+        $wfhProbationBlocked = $isEmployee && $user->employee
+            ? EmployeeLeaveBalance::getProbationCap($user->employee, now()) !== null
+            : false;
+
         return view('attendance.wfh', [
-            'wfhRequests'  => $wfhRequests,
-            'isEmployee'   => $isEmployee,
-            'canApprove'   => $canApprove,
-            'statusFilter' => $statusFilter,
-            'counts'       => $counts,
-            'employees'    => $employees,
+            'wfhRequests'         => $wfhRequests,
+            'isEmployee'          => $isEmployee,
+            'canApprove'          => $canApprove,
+            'statusFilter'        => $statusFilter,
+            'employeeFilter'      => $employeeFilter,
+            'fromDate'            => $fromDate,
+            'toDate'              => $toDate,
+            'counts'              => $counts,
+            'employees'           => $employees,
+            'wfhProbationBlocked' => $wfhProbationBlocked,
         ]);
     }
 
@@ -111,6 +136,9 @@ class WorkFromHomeController extends Controller
             if (!$employee) {
                 return redirect()->back()->with('error', __('Employee profile not found.'));
             }
+            if (EmployeeLeaveBalance::getProbationCap($employee, now()) !== null) {
+                return redirect()->back()->with('error', __('Employees cannot apply for Work From Home during the first 3 months of joining.'));
+            }
             $request->validate([
                 'start_date' => 'required|date|after_or_equal:today',
                 'end_date'   => 'required|date|after_or_equal:start_date',
@@ -119,13 +147,104 @@ class WorkFromHomeController extends Controller
             $employeeId = $employee->id;
             $status = 'Pending';
         } elseif ($canAssignDirectly) {
-            $request->validate([
-                'employee_id' => 'required|exists:employees,id',
+            $validator = \Validator::make($request->all(), [
+                'employee_id' => 'required',
                 'start_date'  => 'required|date',
                 'end_date'    => 'required|date|after_or_equal:start_date',
-                'reason'      => 'required|string|min:3|max:1000',
+                'reason'      => 'required|string|max:1000',
             ]);
-            $employee = Employee::findOrFail($request->employee_id);
+            if ($validator->fails()) {
+                return redirect()->back()->withInput()->with('error', $validator->errors()->first());
+            }
+
+            if ($request->employee_id === 'all') {
+                $terminatedIds = Termination::whereNotNull('employee_id')->pluck('employee_id')->toArray();
+                $allEmployees = Employee::where('created_by', $user->creatorId())
+                    ->whereNotIn('id', $terminatedIds)
+                    ->get();
+
+                if ($allEmployees->isEmpty()) {
+                    return redirect()->back()->with('error', __('No active employees found.'));
+                }
+
+                $existingEmpIds = WorkFromHome::whereIn('employee_id', $allEmployees->pluck('id'))
+                    ->whereIn('status', ['Pending', 'Approved'])
+                    ->where('start_date', '<=', $request->end_date)
+                    ->where('end_date', '>=', $request->start_date)
+                    ->pluck('employee_id')
+                    ->flip();
+
+                $nowTs = now();
+                $rowsToInsert = [];
+                $notifyUserIds = [];
+                $skippedCount = 0;
+
+                foreach ($allEmployees as $emp) {
+                    if ($existingEmpIds->has($emp->id)) {
+                        $skippedCount++;
+                        continue;
+                    }
+
+                    $rowsToInsert[] = [
+                        'employee_id' => $emp->id,
+                        'start_date'  => $request->start_date,
+                        'end_date'    => $request->end_date,
+                        'reason'      => trim($request->reason),
+                        'status'      => 'Approved',
+                        'action_by'   => $user->id,
+                        'action_at'   => $nowTs,
+                        'created_by'  => $user->creatorId(),
+                        'created_at'  => $nowTs,
+                        'updated_at'  => $nowTs,
+                    ];
+
+                    if ($emp->user_id) {
+                        $notifyUserIds[] = $emp->user_id;
+                    }
+                }
+
+                $assignedCount = count($rowsToInsert);
+                if ($assignedCount === 0) {
+                    return redirect()->back()
+                        ->withInput()
+                        ->with('error', __('All employees already have a Pending or Approved WFH entry for the selected date range.'));
+                }
+
+                WorkFromHome::insert($rowsToInsert);
+
+                if (!empty($notifyUserIds)) {
+                    $dateLabel = $request->start_date === $request->end_date
+                        ? Carbon::parse($request->start_date)->format('d M Y')
+                        : Carbon::parse($request->start_date)->format('d M Y') . ' - ' . Carbon::parse($request->end_date)->format('d M Y');
+                    $targetUrl = route('attendance.wfh.index');
+                    $uniqueUserIds = array_values(array_unique($notifyUserIds));
+
+                    dispatch(function () use ($uniqueUserIds, $dateLabel, $targetUrl) {
+                        try {
+                            app(\App\Services\FcmPushService::class)->sendToUsers(
+                                $uniqueUserIds,
+                                'Work From Home Approved',
+                                "Your WFH for {$dateLabel} has been Approved.",
+                                [
+                                    'type' => 'wfh_approved',
+                                    'url'  => $targetUrl,
+                                ]
+                            );
+                        } catch (\Throwable $e) {
+                            \Log::warning('Bulk WFH FCM failed: ' . $e->getMessage());
+                        }
+                    })->afterResponse();
+                }
+
+                $msg = __(':count employee(s) assigned Work From Home successfully.', ['count' => $assignedCount]);
+                if ($skippedCount > 0) {
+                    $msg .= ' ' . __('(:skipped skipped due to existing WFH)', ['skipped' => $skippedCount]);
+                }
+
+                return redirect()->route('attendance.wfh.index')->with('success', $msg);
+            }
+
+            $employee = Employee::where('created_by', $user->creatorId())->findOrFail($request->employee_id);
             $employeeId = $employee->id;
             $status = 'Approved';
         } else {
@@ -289,6 +408,27 @@ class WorkFromHomeController extends Controller
 
         return redirect()->route('attendance.wfh.index')
             ->with('success', __('Work From Home request rejected.'));
+    }
+
+    public function bulkDestroy(Request $request)
+    {
+        $this->ensureTableExists();
+
+        $user = Auth::user();
+        if ($user->type === 'employee' || !$this->canApprove()) {
+            return redirect()->back()->with('error', __('Permission denied.'));
+        }
+
+        $ids = array_values(array_filter(array_map('intval', (array) $request->input('ids', []))));
+        if (empty($ids)) {
+            return redirect()->back()->with('error', __('Please select at least one WFH entry to delete.'));
+        }
+
+        $deleted = WorkFromHome::where('created_by', $user->creatorId())
+            ->whereIn('id', $ids)
+            ->delete();
+
+        return redirect()->back()->with('success', __(':count WFH entry/entries deleted successfully.', ['count' => $deleted]));
     }
 
     private function notifyEmployeeWfhStatus(Employee $employee, WorkFromHome $wfh, string $status, string $dateLabel, string $targetUrl): void

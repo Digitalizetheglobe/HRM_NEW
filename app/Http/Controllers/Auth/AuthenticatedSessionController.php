@@ -57,16 +57,15 @@ class AuthenticatedSessionController extends Controller
 
         $this->validate($request, $validation);
 
-        $remember = $request->filled('remember');
+        // Keep users (especially APK/WebView) logged in until they explicitly log out
+        $remember = true;
 
         // ✅ Check login success
         if (!Auth::attempt($request->only('email', 'password'), $remember)) {
             return back()->with('error', __('Invalid email or password.'))->withInput();
         }
 
-        if ($remember) {
-            config(['session.lifetime' => 43200]); // 30 days
-        }
+        config(['session.lifetime' => 525600]); // 1 year
 
         $request->session()->regenerate();
         $user = Auth::user();

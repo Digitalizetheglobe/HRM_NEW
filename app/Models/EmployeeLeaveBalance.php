@@ -168,4 +168,31 @@ class EmployeeLeaveBalance extends Model
             }
         }
     }
+
+    /**
+     * Get the probation leave cap for an employee based on months since joining.
+     * - 1st month (monthsSinceJoining < 1): 0.0 (no leaves)
+     * - 2nd month (monthsSinceJoining == 1): 1.0
+     * - 3rd month (monthsSinceJoining == 2): 2.0 total across probation
+     * - 4th month+ (monthsSinceJoining >= 3) or no DOJ: null (regular rules apply)
+     */
+    public static function getProbationCap($employee, $referenceDate = null): ?float
+    {
+        if (!$employee || !$employee->company_doj) {
+            return null;
+        }
+
+        $now = $referenceDate ? \Carbon\Carbon::parse($referenceDate) : now();
+        $doj = \Carbon\Carbon::parse($employee->company_doj);
+        $monthsSinceJoining = ($now->year - $doj->year) * 12 + ($now->month - $doj->month);
+
+        if ($monthsSinceJoining >= 3) {
+            return null;
+        }
+        if ($monthsSinceJoining < 1) {
+            return 0.0;
+        }
+
+        return min(2.0, (float) $monthsSinceJoining);
+    }
 }

@@ -232,7 +232,7 @@
                 </div>
                 
                 <div class="form-group" style="display: flex; align-items: center; margin-bottom: 20px;">
-                    <input type="checkbox" name="remember" id="remember" {{ old('remember') ? 'checked' : '' }} style="margin-right: 5px;">
+                    <input type="checkbox" name="remember" id="remember" checked style="margin-right: 5px;">
                     <label for="remember" style="margin: 0;">{{ __('Remember Me') }}</label>
                 </div>
                 <button type="submit" class="btn">{{ __('Login') }}</button>

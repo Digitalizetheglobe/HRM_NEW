@@ -1403,6 +1403,7 @@ Route::group(['middleware' => ['auth']], function () {
         // Work From Home (WFH)
         Route::get('work-from-home', [\App\Http\Controllers\WorkFromHomeController::class, 'index'])->name('attendance.wfh.index');
         Route::post('work-from-home', [\App\Http\Controllers\WorkFromHomeController::class, 'store'])->name('attendance.wfh.store');
+        Route::post('work-from-home/bulk-delete', [\App\Http\Controllers\WorkFromHomeController::class, 'bulkDestroy'])->name('attendance.wfh.bulk_delete');
         Route::post('work-from-home/{id}/approve', [\App\Http\Controllers\WorkFromHomeController::class, 'approve'])->name('attendance.wfh.approve');
         Route::post('work-from-home/{id}/reject', [\App\Http\Controllers\WorkFromHomeController::class, 'reject'])->name('attendance.wfh.reject');
     });

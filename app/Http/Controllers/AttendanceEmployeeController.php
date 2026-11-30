@@ -858,45 +858,48 @@ namespace App\Http\Controllers;
 
             // ================= PUNCH IN (Session 1) =================
             if (!$attendance) {
-                // If employee punched in on a previous working day (last 7 days) and forgot to add work update,
-                // require adding that day's work update before allowing today's Punch In (skipping Sundays, Holidays, and Approved Leaves).
-                $recentPunchedAttendances = AttendanceEmployee::where('employee_id', $employeeId)
-                    ->where('date', '<', $date)
-                    ->where('date', '>=', Carbon::parse($date)->subDays(30)->toDateString())
-                    ->whereNotNull('clock_in')
-                    ->where('clock_in', '!=', '00:00:00')
-                    ->orderBy('date', 'desc')
-                    ->get();
+                // Skip previous-day work update requirement only on 2026-12-01
+                if ($date !== '2026-12-01') {
+                    // If employee punched in on a previous working day (last 30 days) and forgot to add work update,
+                    // require adding that day's work update before allowing today's Punch In.
+                    $recentPunchedAttendances = AttendanceEmployee::where('employee_id', $employeeId)
+                        ->where('date', '<', $date)
+                        ->where('date', '>=', Carbon::parse($date)->subDays(30)->toDateString())
+                        ->whereNotNull('clock_in')
+                        ->where('clock_in', '!=', '00:00:00')
+                        ->orderBy('date', 'desc')
+                        ->get();
 
-                foreach ($recentPunchedAttendances as $prevAtt) {
-                    $prevDate = $prevAtt->date;
+                    foreach ($recentPunchedAttendances as $prevAtt) {
+                        $prevDate = $prevAtt->date;
 
-                    $hasPrevProjectUpdate = \App\Models\ProjectDailyUpdate::where('employee_id', $employeeId)
-                        ->where('work_date', $prevDate)
-                        ->exists();
-                    $hasPrevGeneralTask = \App\Models\GeneralDailyTask::where('employee_id', $employeeId)
-                        ->where('work_date', $prevDate)
-                        ->exists();
+                        $hasPrevProjectUpdate = \App\Models\ProjectDailyUpdate::where('employee_id', $employeeId)
+                            ->where('work_date', $prevDate)
+                            ->exists();
+                        $hasPrevGeneralTask = \App\Models\GeneralDailyTask::where('employee_id', $employeeId)
+                            ->where('work_date', $prevDate)
+                            ->exists();
 
-                    if (!$hasPrevProjectUpdate && !$hasPrevGeneralTask) {
-                        $prevLabel = ($prevDate === Carbon::parse($date)->subDay()->toDateString())
-                            ? 'yesterday (' . Carbon::parse($prevDate)->format('d M Y') . ')'
-                            : Carbon::parse($prevDate)->format('d M Y');
-                        $updatesUrl = route('projects.my_updates', [
-                            'start_date' => $prevDate,
-                            'end_date'   => $prevDate,
-                            'work_date'  => $prevDate,
-                        ]);
+                        if (!$hasPrevProjectUpdate && !$hasPrevGeneralTask) {
+                            $prevLabel = ($prevDate === Carbon::parse($date)->subDay()->toDateString())
+                                ? 'yesterday (' . Carbon::parse($prevDate)->format('d M Y') . ')'
+                                : Carbon::parse($prevDate)->format('d M Y');
+                            $updatesUrl = route('projects.my_updates', [
+                                'start_date' => $prevDate,
+                                'end_date'   => $prevDate,
+                                'work_date'  => $prevDate,
+                            ]);
 
-                        return response()->json([
-                            'success' => false,
-                            'message' => __('Please first add work update for :date before Punch In.', ['date' => $prevLabel])
-                                . ' <a href="' . $updatesUrl . '" class="btn btn-sm btn-primary ms-2">' . __('Add Work Update') . '</a>'
-                        ]);
+                            return response()->json([
+                                'success' => false,
+                                'message' => __('Please first add work update for :date before Punch In.', ['date' => $prevLabel])
+                                    . ' <a href="' . $updatesUrl . '" class="btn btn-sm btn-primary ms-2">' . __('Add Work Update') . '</a>'
+                            ]);
+                        }
+
+                        // Only enforce on the most recent punched-in working day
+                        break;
                     }
-
-                    // Only enforce on the most recent punched-in working day
-                    break;
                 }
 
                 $attendance = new AttendanceEmployee();

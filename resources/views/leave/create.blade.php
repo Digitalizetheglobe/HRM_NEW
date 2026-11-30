@@ -37,16 +37,9 @@
                     <option value="">{{ __('Select Leave Type') }}</option>
                     @foreach ($leavetypes as $lt)
                         @php
-                            $isProbation = false;
                             $employee = \App\Models\Employee::find($employeeId);
-                            if ($employee && $employee->company_doj) {
-                                $doj = \Carbon\Carbon::parse($employee->company_doj);
-                                $monthsSinceJoining = (now()->year - $doj->year) * 12 + (now()->month - $doj->month);
-                                if ($monthsSinceJoining < 3) {
-                                    $isProbation = true;
-                                }
-                            }
-                            if ($isProbation && strtolower(trim($lt->title)) !== 'earned leave') {
+                            $probationCap = \App\Models\EmployeeLeaveBalance::getProbationCap($employee, now());
+                            if ($probationCap !== null && ($probationCap <= 0 || strtolower(trim($lt->title)) !== 'earned leave')) {
                                 continue;
                             }
 
@@ -191,6 +184,27 @@
         var initialEmpId = $('#employee_id').val();
         if (initialEmpId) updateLeaveTypes(initialEmpId);
 
+        var isEmployee = {{ \Auth::user()->type == 'employee' ? 'true' : 'false' }};
+
+        function parseLocalDate(str) {
+            if (!str) return null;
+            var parts = str.split('-');
+            if (parts.length !== 3) return new Date(str);
+            return new Date(parseInt(parts[0], 10), parseInt(parts[1], 10) - 1, parseInt(parts[2], 10));
+        }
+
+        function hasSaturdayOrMonday(startStr, endStr) {
+            var start = parseLocalDate(startStr), end = parseLocalDate(endStr);
+            if (!start || !end || isNaN(start) || isNaN(end) || end < start) return false;
+            var cur = new Date(start);
+            while (cur <= end) {
+                var day = cur.getDay();
+                if (day === 6 || day === 1) return true; // 6 = Saturday, 1 = Monday
+                cur.setDate(cur.getDate() + 1);
+            }
+            return false;
+        }
+
         function calculateWorkingDays(startStr, endStr) {
             if (!startStr || !endStr) return 0;
             var start = new Date(startStr), end = new Date(endStr);
@@ -236,7 +250,10 @@
 
             var text = '', cls = 'alert-success';
 
-            if (!isUnlimited && effective > available) {
+            if (isEmployee && hasSaturdayOrMonday(start, end)) {
+                text = '<strong>&#9888; Restricted Day:</strong> {{ __("Employees cannot apply for leave on Saturday or Monday.") }}';
+                cls = 'alert-danger';
+            } else if (!isUnlimited && effective > available) {
                 text = '<strong>&#9888; Insufficient Balance:</strong> Requesting <strong>' + effective.toFixed(1) + ' day(s)</strong> but only <strong>' + available.toFixed(2) + ' available</strong>.';
                 cls = 'alert-danger';
             } else {
@@ -287,7 +304,7 @@
             }
         });
 
-        $(document).on('change changeDate', '#start_date, #end_date', function() {
+        $(document).on('input change changeDate blur', '#start_date, #end_date', function() {
             var start = $('#start_date').val();
             var end = $('#end_date').val();
             if (start && end && calculateWorkingDays(start, end) > 0) {
@@ -304,6 +321,15 @@
             var $form = $(this);
             if ($form.data('submitting')) {
                 e.preventDefault();
+                return false;
+            }
+
+            var start = $('#start_date').val();
+            var end = $('#end_date').val();
+            if (isEmployee && hasSaturdayOrMonday(start, end)) {
+                e.preventDefault();
+                updateSummary();
+                $('#duration-summary-row').show();
                 return false;
             }
 

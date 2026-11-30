@@ -41,23 +41,16 @@ class LeaveController extends Controller
                     if ($el) {
                         $balance = EmployeeLeaveBalance::getOrCreateBalance($employee, $el, $now);
                         
-                        $isProbation = false;
-                        if ($employee->company_doj) {
-                            $doj = \Carbon\Carbon::parse($employee->company_doj);
-                            $monthsSinceJoining = ($now->year - $doj->year) * 12 + ($now->month - $doj->month);
-                            if ($monthsSinceJoining < 3) {
-                                $isProbation = true;
-                            }
-                        }
-                        
-                        if ($isProbation) {
+                        $probationCap = EmployeeLeaveBalance::getProbationCap($employee, $now);
+
+                        if ($probationCap !== null) {
                             $probationLeavesTaken = LocalLeave::where('employee_id', $employee->id)
                                 ->whereIn('status', ['Pending', 'Approved'])
                                 ->sum('total_leave_days');
-                            $allocated = 2.0;
+                            $allocated = $probationCap;
                             $used = (float)$probationLeavesTaken;
                             $carryForward = 0.0;
-                            $available = max(0.0, 2.0 - $probationLeavesTaken);
+                            $available = max(0.0, $probationCap - $probationLeavesTaken);
                         } else {
                             $allocated = (float)$balance->allocated_days;
                             $used = (float)$balance->used_days;
@@ -212,6 +205,10 @@ class LeaveController extends Controller
             if ($validator->fails()) {
                 return redirect()->back()->with('error', $validator->errors()->first());
             }
+
+            if (\Auth::user()->type == 'employee' && $this->hasSaturdayOrMonday($request->start_date, $request->end_date)) {
+                return redirect()->back()->with('error', __('Employees cannot apply for leave on Saturday or Monday.'));
+            }
             $actual_leave_type = LeaveType::find($request->leave_type_id);
             $isUnlimited = (bool)$actual_leave_type->unlimited;
             $calc_duration_type = $request->leave_duration_type;
@@ -253,23 +250,19 @@ class LeaveController extends Controller
                         $pendingDays = $pendingDaysQuery->where('leave_type_id', $actual_leave_type->id)->sum('total_leave_days');
                     }
 
-                    $isProbation = false;
-                    if ($employee->company_doj) {
-                        $doj = \Carbon\Carbon::parse($employee->company_doj);
-                        $monthsSinceJoining = ($now->year - $doj->year) * 12 + ($now->month - $doj->month);
-                        if ($monthsSinceJoining < 3) {
-                            $isProbation = true;
-                        }
-                    }
+                    $probationCap = EmployeeLeaveBalance::getProbationCap($employee, $now);
 
-                    if ($isProbation) {
+                    if ($probationCap !== null) {
+                        if ($probationCap <= 0) {
+                            return redirect()->back()->with('error', __('Leaves are not available during your first month of joining.'));
+                        }
                         if (strtolower(trim($actual_leave_type->title)) !== 'earned leave') {
                             return redirect()->back()->with('error', __('Only Earned Leave is available during probation.'));
                         }
                         $probationLeavesTaken = LocalLeave::where('employee_id', $request->employee_id)
                             ->whereIn('status', ['Pending', 'Approved'])
                             ->sum('total_leave_days');
-                        $availableDays = max(0, 2.0 - $probationLeavesTaken);
+                        $availableDays = max(0, $probationCap - $probationLeavesTaken);
                     } else {
                         $availableDays = ($balance->allocated_days + $balance->carry_forward_days) - ($balance->used_days + $pendingDays);
                     }
@@ -503,6 +496,10 @@ class LeaveController extends Controller
                     return redirect()->back()->with('error', $messages->first());
                 }
 
+                if (\Auth::user()->type == 'employee' && $this->hasSaturdayOrMonday($request->start_date, $request->end_date)) {
+                    return redirect()->back()->with('error', __('Employees cannot apply for leave on Saturday or Monday.'));
+                }
+
                 $leave_type = LeaveType::find($request->leave_type_id);
                 if (\Auth::user()->type == 'employee') {
                     $employee = Employee::where('user_id', '=', \Auth::user()->id)->first();
@@ -558,16 +555,12 @@ class LeaveController extends Controller
                         $alreadyUsedDays = (float)$leave->total_leave_days;
                     }
 
-                        $isProbation = false;
-                        if ($employee->company_doj) {
-                            $doj = \Carbon\Carbon::parse($employee->company_doj);
-                            $monthsSinceJoining = ($now->year - $doj->year) * 12 + ($now->month - $doj->month);
-                            if ($monthsSinceJoining < 3) {
-                                $isProbation = true;
-                            }
-                        }
+                        $probationCap = EmployeeLeaveBalance::getProbationCap($employee, $now);
 
-                        if ($isProbation) {
+                        if ($probationCap !== null) {
+                            if ($probationCap <= 0) {
+                                return redirect()->back()->with('error', __('Leaves are not available during your first month of joining.'));
+                            }
                             if (strtolower(trim($leave_type->title)) !== 'earned leave') {
                                 return redirect()->back()->with('error', __('Only Earned Leave is available during probation.'));
                             }
@@ -575,7 +568,7 @@ class LeaveController extends Controller
                                 ->whereIn('status', ['Pending', 'Approved'])
                                 ->whereNotIn('id', [$leave->id])
                                 ->sum('total_leave_days');
-                            $availableDays = max(0, 2.0 - $probationLeavesTaken);
+                            $availableDays = max(0, $probationCap - $probationLeavesTaken);
                         } else {
                             $availableDays = ($balance->allocated_days + $balance->carry_forward_days) - ($balance->used_days - $alreadyUsedDays + $pendingDays);
                         }
@@ -641,6 +634,24 @@ class LeaveController extends Controller
         }
     }
     
+    /**
+     * Check if the given date range includes Saturday or Monday.
+     */
+    private function hasSaturdayOrMonday($startDate, $endDate): bool
+    {
+        $current = \Carbon\Carbon::parse($startDate)->startOfDay();
+        $end = \Carbon\Carbon::parse($endDate)->startOfDay();
+
+        while ($current->lte($end)) {
+            if ($current->dayOfWeek === \Carbon\Carbon::SATURDAY || $current->dayOfWeek === \Carbon\Carbon::MONDAY) {
+                return true;
+            }
+            $current->addDay();
+        }
+
+        return false;
+    }
+
     /**
      * Calculate working days excluding Week Off days
      * @param int $employeeId
@@ -886,18 +897,13 @@ class LeaveController extends Controller
         $leaveTypes = LeaveType::where('created_by', '=', \Auth::user()->creatorId())->get();
         $data = [];
         
-        foreach ($leaveTypes as $lt) {
-            $isProbation = false;
-            if ($employee->company_doj) {
-                $doj = \Carbon\Carbon::parse($employee->company_doj);
-                $monthsSinceJoining = ($now->year - $doj->year) * 12 + ($now->month - $doj->month);
-                if ($monthsSinceJoining < 3) {
-                    $isProbation = true;
-                }
-            }
+        $probationCap = EmployeeLeaveBalance::getProbationCap($employee, $now);
 
-            if ($isProbation && strtolower(trim($lt->title)) !== 'earned leave') {
-                continue;
+        foreach ($leaveTypes as $lt) {
+            if ($probationCap !== null) {
+                if ($probationCap <= 0 || strtolower(trim($lt->title)) !== 'earned leave') {
+                    continue;
+                }
             }
 
             $balance = EmployeeLeaveBalance::getOrCreateBalance($employee, $lt, $now);
@@ -905,20 +911,11 @@ class LeaveController extends Controller
             if ($lt->unlimited) {
                 $available = 'Unlimited';
             } else {
-                $isProbation = false;
-                if ($employee->company_doj) {
-                    $doj = \Carbon\Carbon::parse($employee->company_doj);
-                    $monthsSinceJoining = ($now->year - $doj->year) * 12 + ($now->month - $doj->month);
-                    if ($monthsSinceJoining < 3) {
-                        $isProbation = true;
-                    }
-                }
-
-                if ($isProbation) {
+                if ($probationCap !== null) {
                     $probationLeavesTaken = LocalLeave::where('employee_id', $employeeId)
                         ->whereIn('status', ['Pending', 'Approved'])
                         ->sum('total_leave_days');
-                    $available = max(0.0, 2.0 - $probationLeavesTaken);
+                    $available = max(0.0, $probationCap - $probationLeavesTaken);
                 } else {
                     $available = ($balance->allocated_days + $balance->carry_forward_days) - $balance->used_days;
                     $available = max(0.0, $available);
@@ -1020,20 +1017,17 @@ class LeaveController extends Controller
             if ($lt->unlimited) {
                 $available = 'Unlimited';
             } else {
-                $isProbation = false;
-                if ($employee->company_doj) {
-                    $doj = \Carbon\Carbon::parse($employee->company_doj);
-                    $monthsSinceJoining = ($now->year - $doj->year) * 12 + ($now->month - $doj->month);
-                    if ($monthsSinceJoining < 3) {
-                        $isProbation = true;
-                    }
-                }
+                $probationCap = EmployeeLeaveBalance::getProbationCap($employee, $now);
 
-                if ($isProbation) {
-                    $probationLeavesTaken = LocalLeave::where('employee_id', $employeeId)
-                        ->whereIn('status', ['Pending', 'Approved'])
-                        ->sum('total_leave_days');
-                    $available = max(0.0, 2.0 - $probationLeavesTaken);
+                if ($probationCap !== null) {
+                    if ($probationCap <= 0 || strtolower(trim($lt->title)) !== 'earned leave') {
+                        $available = 0.0;
+                    } else {
+                        $probationLeavesTaken = LocalLeave::where('employee_id', $employeeId)
+                            ->whereIn('status', ['Pending', 'Approved'])
+                            ->sum('total_leave_days');
+                        $available = max(0.0, $probationCap - $probationLeavesTaken);
+                    }
                 } else {
                     $available = ($balance->allocated_days + $balance->carry_forward_days) - $balance->used_days;
                     $available = max(0.0, $available);
