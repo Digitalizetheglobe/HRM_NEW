@@ -20,9 +20,9 @@
         @endcan
         @can('Manage Company Policy')
             <a href="{{ route('company-policy.acknowledgements') }}" 
-                class="btn btn-sm btn-info" data-bs-toggle="tooltip" title=""
-                data-bs-original-title="{{ __('View Acknowledgements') }}">
-                <i class="ti ti-check"></i> {{ __('Acknowledgements') }}
+                class="btn btn-sm btn-info" data-bs-toggle="tooltip" title="{{ __('View Acknowledgements') }}"
+                data-bs-original-title="{{ __('View Acknowledgements') }}" aria-label="{{ __('View Acknowledgements') }}">
+                <i class="ti ti-check"></i>
             </a>
         @endcan
     </div>

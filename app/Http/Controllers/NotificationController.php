@@ -30,6 +30,7 @@ class NotificationController extends Controller
     {
         $user = Auth::user();
         $user->unreadNotifications->markAsRead();
+        \Illuminate\Support\Facades\Cache::forever('notif_cleared_at_' . $user->id, now()->toDateTimeString());
 
         if ($user->type === 'company') {
             Leave::where('status', 'pending')

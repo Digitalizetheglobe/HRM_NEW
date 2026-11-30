@@ -122,14 +122,202 @@ class ProjectController extends Controller
         return view('projects.my_projects', compact('projects'));
     }
 
-    public function projectLinks()
+    private function ensureProjectLinksTableExists(): void
+    {
+        if (!\Illuminate\Support\Facades\Schema::hasTable('project_links')) {
+            \Illuminate\Support\Facades\Schema::create('project_links', function (\Illuminate\Database\Schema\Blueprint $table) {
+                $table->id();
+                $table->unsignedBigInteger('project_id')->nullable()->index();
+                $table->string('project_name');
+                $table->string('category', 100)->nullable();
+                $table->string('website_url', 500)->nullable();
+                $table->string('dashboard_url', 500)->nullable();
+                $table->unsignedBigInteger('created_by')->nullable()->index();
+                $table->timestamps();
+            });
+        }
+    }
+
+    private function buildProjectLinkRows(string $selectedCategory = 'All'): array
+    {
+        $this->ensureProjectLinksTableExists();
+
+        $allProjects = Project::select('id', 'project_name', 'website_url', 'dashboard_url')
+            ->orderBy('project_name')
+            ->get();
+
+        $savedLinks = \Illuminate\Support\Facades\DB::table('project_links')->get();
+        $linksByProjectId = $savedLinks->whereNotNull('project_id')->keyBy('project_id');
+        $customLinks = $savedLinks->whereNull('project_id')->values();
+
+        $rows = collect();
+        foreach ($allProjects as $p) {
+            $meta = $linksByProjectId->get($p->id);
+            $rows->push((object) [
+                'row_key'       => 'project_' . $p->id,
+                'project_id'    => $p->id,
+                'link_id'       => $meta->id ?? null,
+                'project_name'  => $p->project_name,
+                'category'      => $meta->category ?? null,
+                'website_url'   => $meta->website_url ?? $p->website_url,
+                'dashboard_url' => $meta->dashboard_url ?? $p->dashboard_url,
+                'is_custom'     => false,
+            ]);
+        }
+
+        foreach ($customLinks as $c) {
+            $rows->push((object) [
+                'row_key'       => 'custom_' . $c->id,
+                'project_id'    => null,
+                'link_id'       => $c->id,
+                'project_name'  => $c->project_name,
+                'category'      => $c->category,
+                'website_url'   => $c->website_url,
+                'dashboard_url' => $c->dashboard_url,
+                'is_custom'     => true,
+            ]);
+        }
+
+        if ($selectedCategory !== 'All') {
+            $rows = $rows->filter(function ($r) use ($selectedCategory) {
+                return ($r->category ?? '') === $selectedCategory;
+            })->values();
+        }
+
+        return [$allProjects, $rows];
+    }
+
+    public function projectLinks(Request $request)
     {
         if (\Auth::user()->type != 'company' && !\Auth::user()->isTester()) {
             return redirect()->back()->with('error', __('Permission denied.'));
         }
 
-        $projects = Project::select('project_name', 'website_url', 'dashboard_url')->get();
-        return view('projects.links', compact('projects'));
+        $selectedCategory = $request->get('category', 'All');
+        [$allProjects, $rows] = $this->buildProjectLinkRows($selectedCategory);
+        $categories = ['Website', 'CRM', 'Mobile App', 'Dashboard', 'Client Portal', 'Internal Tool', 'Other'];
+
+        return view('projects.links', [
+            'projects'         => $allProjects,
+            'rows'             => $rows,
+            'categories'       => $categories,
+            'selectedCategory' => $selectedCategory,
+        ]);
+    }
+
+    public function exportProjectLinks(Request $request)
+    {
+        if (\Auth::user()->type != 'company' && !\Auth::user()->isTester()) {
+            return redirect()->back()->with('error', __('Permission denied.'));
+        }
+
+        $selectedCategory = $request->get('category', 'All');
+        [, $rows] = $this->buildProjectLinkRows($selectedCategory);
+
+        $slug = strtolower(preg_replace('/[^a-zA-Z0-9]+/', '_', $selectedCategory));
+        $fileName = 'project_links_' . trim($slug, '_') . '_' . date('Y-m-d') . '.csv';
+
+        $headers = [
+            'Content-Type'        => 'text/csv; charset=UTF-8',
+            'Content-Disposition' => 'attachment; filename="' . $fileName . '"',
+        ];
+
+        return response()->streamDownload(function () use ($rows) {
+            $handle = fopen('php://output', 'w');
+            // UTF-8 BOM for clean Excel compatibility
+            fwrite($handle, "\xEF\xBB\xBF");
+            fputcsv($handle, ['Project Name', 'Type', 'Category', 'Website URL', 'Dashboard URL']);
+            foreach ($rows as $row) {
+                fputcsv($handle, [
+                    $row->project_name,
+                    $row->is_custom ? 'Other' : 'Project',
+                    $row->category ?? '-',
+                    $row->website_url ?? '-',
+                    $row->dashboard_url ?? '-',
+                ]);
+            }
+            fclose($handle);
+        }, $fileName, $headers);
+    }
+
+    public function storeProjectLink(Request $request)
+    {
+        if (\Auth::user()->type != 'company' && !\Auth::user()->isTester()) {
+            return redirect()->back()->with('error', __('Permission denied.'));
+        }
+
+        $this->ensureProjectLinksTableExists();
+
+        $request->validate([
+            'project_choice'      => 'required|string',
+            'custom_project_name' => 'nullable|string|max:255',
+            'link_id'             => 'nullable|integer',
+            'category'            => 'nullable|string|max:100',
+            'website_url'         => 'nullable|url|max:500',
+            'dashboard_url'       => 'nullable|url|max:500',
+        ]);
+
+        $choice = $request->project_choice;
+        $category = trim((string) $request->category) ?: null;
+        $websiteUrl = $request->website_url ?: null;
+        $dashboardUrl = $request->dashboard_url ?: null;
+
+        if ($choice === 'other') {
+            $customName = trim((string) $request->custom_project_name);
+            if ($customName === '') {
+                return redirect()->back()->withInput()->with('error', __('Please enter a project name.'));
+            }
+
+            if ($request->filled('link_id')) {
+                \Illuminate\Support\Facades\DB::table('project_links')
+                    ->where('id', (int) $request->link_id)
+                    ->whereNull('project_id')
+                    ->update([
+                        'project_name'  => $customName,
+                        'category'      => $category,
+                        'website_url'   => $websiteUrl,
+                        'dashboard_url' => $dashboardUrl,
+                        'updated_at'    => now(),
+                    ]);
+            } else {
+                \Illuminate\Support\Facades\DB::table('project_links')->insert([
+                    'project_id'    => null,
+                    'project_name'  => $customName,
+                    'category'      => $category,
+                    'website_url'   => $websiteUrl,
+                    'dashboard_url' => $dashboardUrl,
+                    'created_by'    => \Auth::user()->creatorId(),
+                    'created_at'    => now(),
+                    'updated_at'    => now(),
+                ]);
+            }
+        } else {
+            $project = Project::findOrFail((int) $choice);
+            $project->website_url = $websiteUrl;
+            $project->dashboard_url = $dashboardUrl;
+            $project->save();
+
+            \Illuminate\Support\Facades\DB::table('project_links')->updateOrInsert(
+                ['project_id' => $project->id],
+                [
+                    'project_name'  => $project->project_name,
+                    'category'      => $category,
+                    'website_url'   => $websiteUrl,
+                    'dashboard_url' => $dashboardUrl,
+                    'created_by'    => \Auth::user()->creatorId(),
+                    'updated_at'    => now(),
+                    'created_at'    => now(),
+                ]
+            );
+        }
+
+        return redirect()->route('project-links.index')->with('success', __('Project links saved successfully.'));
+    }
+
+    public function updateProjectLinks(Request $request, Project $project)
+    {
+        $request->merge(['project_choice' => (string) $project->id]);
+        return $this->storeProjectLink($request);
     }
 
     public function myUpdates(Request $request)

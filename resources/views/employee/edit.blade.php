@@ -42,7 +42,58 @@
 @endpush
 
 @section('content')
-    <div class="row">
+    <style>
+        body .employee-edit-wrap .choose-files {
+            width: auto !important;
+            max-width: none !important;
+            display: inline-block !important;
+        }
+        body .employee-edit-wrap .choose-files label {
+            position: relative !important;
+            margin: 0 !important;
+            display: inline-flex !important;
+            align-items: center !important;
+            width: auto !important;
+        }
+        body .employee-edit-wrap .choose-files .document {
+            width: auto !important;
+            max-width: none !important;
+            min-width: max-content !important;
+            height: auto !important;
+            padding: 6px 14px !important;
+            display: inline-flex !important;
+            align-items: center !important;
+            gap: 6px !important;
+            white-space: nowrap !important;
+        }
+        body .employee-edit-wrap .choose-files input[type="file"] {
+            position: absolute !important;
+            opacity: 0 !important;
+            width: 1px !important;
+            height: 1px !important;
+            overflow: hidden !important;
+            pointer-events: none !important;
+        }
+        body .employee-edit-wrap .emp-icon-btn {
+            width: 34px !important;
+            height: 34px !important;
+            min-width: 34px !important;
+            padding: 0 !important;
+            display: inline-flex !important;
+            align-items: center !important;
+            justify-content: center !important;
+        }
+        body .employee-edit-wrap .input-group .btn {
+            width: auto !important;
+            min-width: 42px !important;
+            min-height: 100% !important;
+            padding: 0 12px !important;
+            display: inline-flex !important;
+            align-items: center !important;
+            justify-content: center !important;
+        }
+    </style>
+    <div class="row employee-edit-wrap">
         <div class="">
             <div class="">
                 {{ Form::model($employee, ['route' => ['employee.update', $employee->id], 'method' => 'put', 'enctype' => 'multipart/form-data']) }}
@@ -176,10 +227,16 @@
                                     </div>
                                     <div class="form-group col-md-6">
                                         {!! Form::label('password', __('Password'), ['class' => 'form-label']) !!}
-                                        {!! Form::password('password', [
-                                            'class' => 'form-control',
-                                            'placeholder' => 'Enter new password (leave blank to keep current)',
-                                        ]) !!}
+                                        <div class="input-group">
+                                            {!! Form::password('password', [
+                                                'class' => 'form-control',
+                                                'id' => 'empEditPassword',
+                                                'placeholder' => 'Enter new password (leave blank to keep current)',
+                                            ]) !!}
+                                            <button type="button" class="btn btn-outline-secondary" id="toggleEmpPasswordBtn" title="{{ __('Show / Hide Password') }}">
+                                                <i class="ti ti-eye" id="toggleEmpPasswordIcon"></i>
+                                            </button>
+                                        </div>
                                     </div>
                                 </div>
                                 <div class="form-group">
@@ -285,8 +342,8 @@
                             <div class="card md-12">
                                 <div class="card-header d-flex justify-content-between align-items-center">
                                     <h5 class="mb-0">{{ __('Total Experience') }}</h5>
-                                    <button type="button" class="btn btn-primary btn-sm add-experience-row">
-                                        <i class="fa fa-plus"></i> Add Experience
+                                    <button type="button" class="btn btn-primary btn-sm add-experience-row emp-icon-btn" title="{{ __('Add Experience') }}" aria-label="{{ __('Add Experience') }}">
+                                        <i class="ti ti-plus"></i>
                                     </button>
                                 </div>
                                 <div class="card-body employee-detail-create-body">
@@ -330,8 +387,8 @@
                                                         ]) !!}
                                                     </div>
                                                     <div class="form-group col-md-12 text-end">
-                                                        <button type="button" class="btn btn-danger remove-experience-row">
-                                                            <i class="fa fa-trash"></i> Remove
+                                                        <button type="button" class="btn btn-danger btn-sm remove-experience-row emp-icon-btn" title="{{ __('Remove') }}" aria-label="{{ __('Remove') }}">
+                                                            <i class="ti ti-trash"></i>
                                                         </button>
                                                     </div>
                                                 </div>
@@ -373,11 +430,6 @@
                                                         'placeholder' => 'Enter previous salary',
                                                     ]) !!}
                                                 </div>
-                                                <div class="form-group col-md-12 text-end">
-                                                    <button type="button" class="btn btn-danger remove-experience-row">
-                                                        <i class="fa fa-trash"></i> Remove
-                                                    </button>
-                                                </div>
                                             </div>
                                         @endif
                                     </div>
@@ -402,7 +454,7 @@
                                             <div class="float-left col-4">
                                                 <label for="document" class="float-left pt-1 form-label">
                                                     {{ $document->name }} 
-                                                    @if ($document->is_required == 1)
+                                                    @if ($document->is_required == 1 && \Auth::user()->type === 'employee')
                                                         <span class="text-danger">*</span>
                                                     @endif
                                                 </label>
@@ -421,7 +473,7 @@
                                                                 </div>
                                                                 <input type="file" 
                                                                     class="form-control file @error('document') is-invalid @enderror"
-                                                                    @if ($document->is_required == 1 && !($employeeDoc && $employeeDoc->document_value)) required @endif
+                                                                    @if ($document->is_required == 1 && \Auth::user()->type === 'employee' && !($employeeDoc && $employeeDoc->document_value)) required @endif
                                                                     name="document[{{ $document->id }}]"
                                                                     id="document[{{ $document->id }}]"
                                                                     data-filename="{{ $document->id . '_filename' }}"
@@ -429,16 +481,16 @@
                                                             </label>
                                                         </div>
                                                         <div class="m-0 p-0" id="preview_link_{{ $key }}" style="display: none;">
-                                                            <a href="#" target="_blank" class="btn btn-sm btn-info m-0" style="margin: 0 !important; white-space: nowrap;">
-                                                                <i class="ti ti-eye"></i> Preview Added File
+                                                            <a href="#" target="_blank" class="btn btn-sm btn-info emp-icon-btn m-0" title="{{ __('Preview Added File') }}" aria-label="{{ __('Preview Added File') }}">
+                                                                <i class="ti ti-eye"></i>
                                                             </a>
                                                         </div>
                                                         @if($employeeDoc && $employeeDoc->document_value)
                                                             <div class="m-0 p-0" style="margin: 0 !important;">
-                                                                <a href="{{ asset($employeeDoc->document_value) }}"
+                                                                <a href="{{ asset(ltrim(str_replace('public/', '', $employeeDoc->document_value), '/')) }}"
                                                                 target="_blank" 
-                                                                class="btn btn-sm btn-primary m-0" style="margin: 0 !important; white-space: nowrap;">
-                                                                    <i class="ti ti-download"></i> View Document
+                                                                class="btn btn-sm btn-primary emp-icon-btn m-0" title="{{ __('View Document') }}" aria-label="{{ __('View Document') }}">
+                                                                    <i class="ti ti-eye"></i>
                                                                 </a>
                                                             </div>
                                                         @endif
@@ -469,8 +521,8 @@
                         <div class="card em-card">
                             <div class="card-header d-flex justify-content-between align-items-center">
                                 <h5 class="mb-0">{{ __('Education Details') }}</h5>
-                                <button type="button" class="btn btn-primary btn-sm add-education-row">
-                                    <i class="fa fa-plus"></i> Add Education
+                                <button type="button" class="btn btn-primary btn-sm add-education-row emp-icon-btn" title="{{ __('Add Education') }}" aria-label="{{ __('Add Education') }}">
+                                    <i class="ti ti-plus"></i>
                                 </button>
                             </div>
                             <div class="card-body employee-detail-create-body">
@@ -531,24 +583,24 @@
                                                                 </label>
                                                             </div>
                                                             <div class="m-0 p-0 education-preview-link" style="display: none;">
-                                                                <a href="#" target="_blank" class="btn btn-sm btn-info m-0" style="margin: 0 !important; white-space: nowrap;">
-                                                                    <i class="ti ti-eye"></i> Preview Added File
+                                                                <a href="#" target="_blank" class="btn btn-sm btn-info emp-icon-btn m-0" title="{{ __('Preview Added File') }}" aria-label="{{ __('Preview Added File') }}">
+                                                                    <i class="ti ti-eye"></i>
                                                                 </a>
                                                             </div>
                                                             @if(isset($education['document_path']))
                                                                 <div class="m-0 p-0" style="margin: 0 !important;">
-                                                                    <a href="{{ asset($education['document_path']) }}" 
+                                                                    <a href="{{ asset(ltrim(str_replace('public/', '', $education['document_path']), '/')) }}" 
                                                                     target="_blank" 
-                                                                    class="btn btn-sm btn-primary m-0" style="margin: 0 !important; white-space: nowrap;">
-                                                                        <i class="ti ti-download"></i> View Document
+                                                                    class="btn btn-sm btn-primary emp-icon-btn m-0" title="{{ __('View Document') }}" aria-label="{{ __('View Document') }}">
+                                                                        <i class="ti ti-eye"></i>
                                                                     </a>
                                                                     <input type="hidden" name="education[{{ $key }}][existing_document]" value="{{ $education['document_path'] }}">
                                                                 </div>
                                                             @endif
                                                         </div>
                                                         <div class="m-0 p-0" style="margin: 0 !important;">
-                                                            <button type="button" class="btn btn-sm btn-danger remove-education-row m-0" style="margin: 0 !important; white-space: nowrap;">
-                                                                <i class="fa fa-trash"></i> Remove
+                                                            <button type="button" class="btn btn-sm btn-danger remove-education-row emp-icon-btn m-0" title="{{ __('Remove') }}" aria-label="{{ __('Remove') }}">
+                                                                <i class="ti ti-trash"></i>
                                                             </button>
                                                         </div>
                                                     </div>
@@ -607,11 +659,6 @@
                                                                 class="form-control file education-document"
                                                                 accept=".pdf,.doc,.docx,.jpg,.jpeg,.png">
                                                         </label>
-                                                    </div>
-                                                    <div class="m-0 p-0" style="margin: 0 !important;">
-                                                        <button type="button" class="btn btn-sm btn-danger remove-education-row m-0" style="margin: 0 !important; white-space: nowrap;">
-                                                            <i class="fa fa-trash"></i> Remove
-                                                        </button>
                                                     </div>
                                                 </div>
                                             </div>
@@ -854,8 +901,8 @@
                                     </a>
                                 </div>
                                 <div class="m-0 p-0" style="margin: 0 !important;">
-                                    <button type="button" class="btn btn-sm btn-danger remove-education-row m-0" style="margin: 0 !important; white-space: nowrap;">
-                                        <i class="fa fa-trash"></i> Remove
+                                    <button type="button" class="btn btn-sm btn-danger remove-education-row emp-icon-btn m-0" title="{{ __('Remove') }}" aria-label="{{ __('Remove') }}">
+                                        <i class="ti ti-trash"></i>
                                     </button>
                                 </div>
                             </div>
@@ -905,8 +952,8 @@
                                 class="form-control" placeholder="Enter previous salary">
                         </div>
                         <div class="form-group col-md-12 text-end">
-                            <button type="button" class="btn btn-danger remove-experience-row">
-                                <i class="fa fa-trash"></i> Remove
+                            <button type="button" class="btn btn-danger btn-sm remove-experience-row emp-icon-btn" title="{{ __('Remove') }}" aria-label="{{ __('Remove') }}">
+                                <i class="ti ti-trash"></i>
                             </button>
                         </div>
                     </div>
@@ -1063,6 +1110,20 @@
                     reader.readAsDataURL(input.files[0]);
                 }
             });
+        });
+
+        document.addEventListener('DOMContentLoaded', function() {
+            var togglePwdBtn = document.getElementById('toggleEmpPasswordBtn');
+            var pwdInput = document.getElementById('empEditPassword');
+            var togglePwdIcon = document.getElementById('toggleEmpPasswordIcon');
+            if (togglePwdBtn && pwdInput && togglePwdIcon) {
+                togglePwdBtn.addEventListener('click', function() {
+                    var isPassword = pwdInput.getAttribute('type') === 'password';
+                    pwdInput.setAttribute('type', isPassword ? 'text' : 'password');
+                    togglePwdIcon.classList.toggle('ti-eye', !isPassword);
+                    togglePwdIcon.classList.toggle('ti-eye-off', isPassword);
+                });
+            }
         });
 
         function handleCompanyDocumentPreview(input, key) {

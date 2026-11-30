@@ -862,35 +862,14 @@ namespace App\Http\Controllers;
                 // require adding that day's work update before allowing today's Punch In (skipping Sundays, Holidays, and Approved Leaves).
                 $recentPunchedAttendances = AttendanceEmployee::where('employee_id', $employeeId)
                     ->where('date', '<', $date)
-                    ->where('date', '>=', Carbon::parse($date)->subDays(7)->toDateString())
+                    ->where('date', '>=', Carbon::parse($date)->subDays(30)->toDateString())
                     ->whereNotNull('clock_in')
                     ->where('clock_in', '!=', '00:00:00')
                     ->orderBy('date', 'desc')
                     ->get();
 
-                $creatorId = Auth::user()->creatorId();
                 foreach ($recentPunchedAttendances as $prevAtt) {
                     $prevDate = $prevAtt->date;
-
-                    if (Carbon::parse($prevDate)->isSunday()) {
-                        continue;
-                    }
-
-                    $isHoliday = \App\Models\Holiday::where('created_by', $creatorId)
-                        ->whereDate('date', $prevDate)
-                        ->exists();
-                    if ($isHoliday) {
-                        continue;
-                    }
-
-                    $isApprovedLeave = LocalLeave::where('employee_id', $employeeId)
-                        ->where('status', 'Approved')
-                        ->whereDate('start_date', '<=', $prevDate)
-                        ->whereDate('end_date', '>=', $prevDate)
-                        ->exists();
-                    if ($isApprovedLeave) {
-                        continue;
-                    }
 
                     $hasPrevProjectUpdate = \App\Models\ProjectDailyUpdate::where('employee_id', $employeeId)
                         ->where('work_date', $prevDate)
@@ -962,20 +941,6 @@ namespace App\Http\Controllers;
 
             // ================= PUNCH OUT (Session 1) =================
             if ($attendance->clock_out === '00:00:00') {
-                // Check if employee has submitted daily report for this shift's date
-                $hasProjectUpdate = \App\Models\ProjectDailyUpdate::where('employee_id', $attendance->employee_id)
-                    ->where('work_date', $attendance->date)->exists();
-                
-                $hasGeneralTask = \App\Models\GeneralDailyTask::where('employee_id', $attendance->employee_id)
-                    ->where('work_date', $attendance->date)->exists();
-
-                if (!$hasProjectUpdate && !$hasGeneralTask) {
-                    return response()->json([
-                        'success' => false,
-                        'message' => __('Please add update.') . ' <a href="' . route('projects.my_updates') . '" class="btn btn-sm btn-primary ms-2">' . __('Next') . '</a>'
-                    ]);
-                }
-
                 $clockIn  = strtotime($attendance->clock_in);
                 $clockOut = strtotime($time);
                 $workedSeconds = max($clockOut - $clockIn, 0);

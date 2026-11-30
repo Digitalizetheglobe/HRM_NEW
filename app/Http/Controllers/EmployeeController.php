@@ -141,7 +141,7 @@
                     'branch_id' => 'required',
                     'department_id' => 'required',
                     'designation_id' => 'required',
-                    'document.*' => 'required',
+                    'document.*' => \Auth::user()->type === 'employee' ? 'required' : 'nullable',
                     'phone' => 'nullable|digits:10',
                     'emergency_number' => 'nullable|digits:10',
                 ];
@@ -518,9 +518,12 @@
                     }
                 }
 
-                // Handle document uploads
-                if ($request->has('document')) {
-                    foreach ($request->document as $docId => $document) {
+                // Handle document uploads (preserve existing documents when no new file is uploaded)
+                if ($request->hasFile('document')) {
+                    foreach ($request->file('document') as $docId => $document) {
+                        if (!($document instanceof \Illuminate\Http\UploadedFile)) {
+                            continue;
+                        }
                         $employeeDocument = EmployeeDocument::where('employee_id', $employee->id)
                             ->where('document_id', $docId)
                             ->first();
@@ -529,10 +532,10 @@
                             $employeeDocument = new EmployeeDocument();
                             $employeeDocument->employee_id = $employee->id;
                             $employeeDocument->document_id = $docId;
-                        } else {
-                            $oldFilePath = public_path($employeeDocument->document_value);
+                        } elseif (!empty($employeeDocument->document_value)) {
+                            $oldFilePath = public_path(ltrim(str_replace('public/', '', $employeeDocument->document_value), '/'));
                             if (file_exists($oldFilePath)) {
-                                unlink($oldFilePath);
+                                @unlink($oldFilePath);
                             }
                         }
 

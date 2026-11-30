@@ -852,7 +852,7 @@
                                                 <div class="flex-grow-1 overflow-hidden pe-3">
                                                     <h6 class="mb-1 text-dark fw-bold text-truncate" style="font-size: 14px;">{{ $project->project_name }}</h6>
                                                     <p class="text-muted mb-0 text-truncate" style="font-size: 12px; margin-bottom:0;">
-                                                        <span class="{{ $statusClass }} me-1">{{ $statusText }}</span>
+                                                        <span class="{{ $statusClass }} me-1" style="white-space: nowrap; flex-shrink: 0;">{{ $statusText }}</span>
                                                         <i class="ti ti-calendar ms-1 me-1"></i> {{ \Carbon\Carbon::parse($project->project_startdate)->format('d M') }} - {{ \Carbon\Carbon::parse($project->project_enddate)->format('d M Y') }}
                                                         <span class="ms-2"><i class="ti ti-list-check me-1"></i> {{ $modulesText }}</span>
                                                     </p>
@@ -2132,7 +2132,7 @@ function updateProgressBarRealTime() {
         progressBar.style.transition = 'width 0.5s ease';
         progressBar.style.width = `${displayPct}%`;
         progressBar.setAttribute('aria-valuenow', Math.min(hoursCompleted, totalHours));
-        progressBar.textContent = `${displayPct.toFixed(1)}%`;
+        progressBar.textContent = '';
         // Update progress bar color if late
         if (isLate) {
             progressBar.className = 'progress-bar bg-danger';
@@ -2167,21 +2167,20 @@ function updateProgressBarRealTime() {
                 : `+${Math.floor(overtimeHours)}h ${Math.round((overtimeHours - Math.floor(overtimeHours)) * 60)}m`;
 
             return `
-                <div class="mt-3">
-                    <div class="d-flex justify-content-between align-items-center mb-2">
-                        <span class="small fw-semibold" style="color: #b45309;">
-                            <i class="ti ti-clock-plus me-1"></i>Overtime (${otText})
-                        </span>
-                        <span class="badge" style="background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%); color: #fff;">+${overtimePct.toFixed(1)}%</span>
+                <div class="mt-2">
+                    <div class="d-flex justify-content-between align-items-center mb-1">
+                        <small class="fw-semibold" style="color: #d97706;">
+                            <i class="ti ti-bolt me-1"></i>Overtime: ${otText}
+                        </small>
+                        <span class="badge" style="background: #fef3c7; color: #b45309; font-weight: 700;">+${overtimePct.toFixed(1)}%</span>
                     </div>
-                    <div class="progress" style="height: 30px; background-color: #fef3c7;">
+                    <div class="progress" style="height: 10px; border-radius: 999px; background-color: #fef3c7;">
                         <div class="progress-bar"
                              role="progressbar"
-                             style="width: ${Math.min(overtimePct, 100)}%; background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%); font-weight: 600;"
+                             style="width: ${Math.min(overtimePct, 100)}%; background: #f59e0b; border-radius: 999px;"
                              aria-valuenow="${overtimeHours.toFixed(2)}"
                              aria-valuemin="0"
                              aria-valuemax="${totalHours}">
-                            Overtime ${otText}
                         </div>
                     </div>
                 </div>
@@ -2238,14 +2237,13 @@ function updateProgressBarRealTime() {
                                     <span class="h5 mb-0">${Math.floor(hoursCompleted)} hours ${Math.round((hoursCompleted - Math.floor(hoursCompleted)) * 60)} minutes / ${totalHours} hours</span>
                                     <span class="badge ${badgeClass}">${mainPct.toFixed(1)}%</span>
                                 </div>
-                                <div class="progress" style="height: 30px;">
+                                <div class="progress" style="height: 12px; border-radius: 999px; background: #e2e8f0;">
                                     <div class="progress-bar ${progressBarClass}" 
                                          role="progressbar" 
-                                         style="width: ${mainPct}%;" 
+                                         style="width: ${mainPct}%; border-radius: 999px;" 
                                          aria-valuenow="${Math.min(hoursCompleted, totalHours)}" 
                                          aria-valuemin="0" 
                                          aria-valuemax="${totalHours}">
-                                        ${mainPct.toFixed(1)}%
                                     </div>
                                 </div>
                                 <div id="overtimeContainer">${overtimeHtml}</div>
@@ -2272,14 +2270,13 @@ function updateProgressBarRealTime() {
                                     <span class="h5 mb-0">${Math.floor(hoursCompleted)} hours ${Math.round((hoursCompleted - Math.floor(hoursCompleted)) * 60)} minutes / ${totalHours} hours</span>
                                     <span class="badge ${badgeClass}">${mainPct.toFixed(1)}%</span>
                                 </div>
-                                <div class="progress" style="height: 30px;">
+                                <div class="progress" style="height: 12px; border-radius: 999px; background: #e2e8f0;">
                                     <div class="progress-bar ${progressBarClass}" 
                                          role="progressbar" 
-                                         style="width: ${mainPct}%;" 
+                                         style="width: ${mainPct}%; border-radius: 999px;" 
                                          aria-valuenow="${Math.min(hoursCompleted, totalHours)}" 
                                          aria-valuemin="0" 
                                          aria-valuemax="${totalHours}">
-                                        ${mainPct.toFixed(1)}%
                                     </div>
                                 </div>
                                 <div id="overtimeContainer">${overtimeHtml}</div>
@@ -2304,14 +2301,13 @@ function updateProgressBarRealTime() {
                                 <span class="h5 mb-0">${hoursCompleted}/${totalHours} hours</span>
                                 <span class="badge bg-primary">${mainPct.toFixed(1)}%</span>
                             </div>
-                            <div class="progress" style="height: 30px;">
+                            <div class="progress" style="height: 12px; border-radius: 999px; background: #e2e8f0;">
                                 <div class="progress-bar bg-primary" 
                                      role="progressbar" 
-                                     style="width: ${mainPct}%;" 
+                                     style="width: ${mainPct}%; border-radius: 999px;" 
                                      aria-valuenow="${Math.min(hoursCompleted, totalHours)}" 
                                      aria-valuemin="0" 
                                      aria-valuemax="${totalHours}">
-                                    ${mainPct.toFixed(1)}%
                                 </div>
                             </div>
                             <div id="overtimeContainer">${overtimeHtml}</div>
@@ -2369,14 +2365,13 @@ function updateProgressBarRealTime() {
                                 <span class="h5 mb-0">${hoursCompleted}/${totalHours} hours</span>
                                 <span class="badge bg-primary">${mainPct.toFixed(1)}%</span>
                             </div>
-                            <div class="progress" style="height: 30px;">
+                            <div class="progress" style="height: 12px; border-radius: 999px; background: #e2e8f0;">
                                 <div class="progress-bar bg-primary" 
                                      role="progressbar" 
-                                     style="width: ${mainPct}%;" 
+                                     style="width: ${mainPct}%; border-radius: 999px;" 
                                      aria-valuenow="${Math.min(hoursCompleted, totalHours)}" 
                                      aria-valuemin="0" 
                                      aria-valuemax="${totalHours}">
-                                    ${mainPct.toFixed(1)}%
                                 </div>
                             </div>
                             <div id="overtimeContainer">${overtimeHtml}</div>

@@ -40,11 +40,13 @@
 
     <div class="row justify-content-center mt-3" id="report_container" style="display:none;">
         <div class="col-md-12">
-            <div class="card h-90">
-                <div class="card-header d-flex justify-content-between align-items-center">
-                    <h5 style="font-size:20px;color:black; margin: 0;">{{ __('Attendance Overview') }}</h5>
+            <div class="card h-90 border-0" style="border-radius:16px; border:1px solid #e8edf5 !important; box-shadow:0 4px 14px rgba(15,23,42,0.05); overflow:hidden;">
+                <div class="card-header d-flex justify-content-between align-items-center" style="background:#0f1f3d; color:#fff; padding:14px 20px;">
+                    <h5 style="font-size:1rem; font-weight:700; color:#fff; margin: 0; display:flex; align-items:center; gap:8px;">
+                        <i class="ti ti-clock"></i> {{ __('Attendance Overview') }}
+                    </h5>
                     <div class="dropdown">
-                        <button class="btn btn-sm btn-outline-primary dropdown-toggle" type="button" id="attendanceFilterDropdown" data-bs-toggle="dropdown" aria-expanded="false">
+                        <button class="btn btn-sm dropdown-toggle" style="background:rgba(255,255,255,0.14); color:#fff; border:1px solid rgba(255,255,255,0.25); border-radius:999px; padding:5px 14px; font-weight:600; width:auto !important;" type="button" id="attendanceFilterDropdown" data-bs-toggle="dropdown" aria-expanded="false">
                             <span id="selectedFilterText">Today</span>
                         </button>
                         <ul class="dropdown-menu dropdown-menu-end" aria-labelledby="attendanceFilterDropdown">
@@ -595,6 +597,8 @@ function updateProgressBarRealTime() {
     // Check if late punch-in (from currentAttendanceData)
     const isLate = currentAttendanceData && currentAttendanceData.is_late;
     
+    const cappedPct = Math.min(percentage, 100);
+
     if (hoursText) {
         const h = Math.floor(hoursCompleted);
         const m = Math.round((hoursCompleted - h) * 60);
@@ -602,7 +606,7 @@ function updateProgressBarRealTime() {
     }
     
     if (badge) {
-        badge.textContent = `${percentage.toFixed(1)}%`;
+        badge.textContent = `${cappedPct.toFixed(1)}%`;
         // Update badge color if late
         if (isLate) {
             badge.className = 'badge bg-danger';
@@ -612,18 +616,28 @@ function updateProgressBarRealTime() {
     if (progressBar) {
         // Smooth transition for progress bar width
         progressBar.style.transition = 'width 0.5s ease';
-        progressBar.style.width = `${Math.min(percentage, 100)}%`;
-        progressBar.setAttribute('aria-valuenow', hoursCompleted);
-        progressBar.textContent = `${percentage.toFixed(1)}%`;
+        progressBar.style.width = `${cappedPct}%`;
+        progressBar.setAttribute('aria-valuenow', Math.min(hoursCompleted, totalHours));
+        progressBar.textContent = '';
         // Update progress bar color if late
         if (isLate) {
             progressBar.className = 'progress-bar bg-danger';
         } else {
-            progressBar.className = `progress-bar ${hoursCompleted >= totalHours ? 'bg-primary' : 'bg-primary'}`;
+            progressBar.className = 'progress-bar bg-primary';
             progressBar.style.backgroundColor = '';
-            badge.className = `badge ${hoursCompleted >= totalHours ? 'bg-primary' : 'bg-primary'}`;
+            badge.className = 'badge bg-primary';
             badge.style.backgroundColor = '';
             if (hoursCompleted >= totalHours) badge.style.color = '#fff';
+        }
+    }
+
+    const existingOt = contentDiv.querySelector('.overtime-progress-wrap');
+    if (existingOt) {
+        existingOt.outerHTML = buildOvertimeBar(hoursCompleted, totalHours);
+    } else if (hoursCompleted > totalHours && totalHours > 0) {
+        const mainProg = contentDiv.querySelector('.progress');
+        if (mainProg) {
+            mainProg.insertAdjacentHTML('afterend', buildOvertimeBar(hoursCompleted, totalHours));
         }
     }
     
@@ -742,12 +756,35 @@ function updateProgressBarRealTime() {
 
 
 
+            function buildOvertimeBar(hoursCompleted, totalHours) {
+                if (totalHours <= 0 || hoursCompleted <= totalHours) return '';
+                const otHours = hoursCompleted - totalHours;
+                const otH = Math.floor(otHours);
+                const otM = Math.round((otHours - otH) * 60);
+                const otPct = (otHours / totalHours) * 100;
+                return `
+                    <div class="overtime-progress-wrap mt-2">
+                        <div class="d-flex justify-content-between align-items-center mb-1">
+                            <small class="fw-semibold" style="color:#d97706;">
+                                <i class="fas fa-bolt me-1"></i>Overtime: +${otH}h ${otM}m
+                            </small>
+                            <span class="badge" style="background:#fef3c7;color:#b45309;font-weight:700;">+${otPct.toFixed(1)}%</span>
+                        </div>
+                        <div class="progress" style="height: 10px; border-radius: 999px; background:#fef3c7;">
+                            <div class="progress-bar" role="progressbar" style="width: ${Math.min(otPct, 100)}%; background:#f59e0b; border-radius:999px;"></div>
+                        </div>
+                    </div>
+                `;
+            }
+
             if (filterType === 'today' || filterType === 'date') {
                 // Check if late punch-in
                 const isLate = data.is_late || false;
                 const totalHours = data.total_hours || 8;
                 const hoursCompleted = data.hours_completed || 0;
                 const percentage = totalHours > 0 ? (hoursCompleted / totalHours * 100) : 0;
+                const cappedPct = Math.min(percentage, 100);
+                const overtimeBarHtml = buildOvertimeBar(hoursCompleted, totalHours);
                 
                 const progressBarClass = isLate ? 'bg-danger' : 'bg-primary';
                 const badgeClass = isLate ? 'bg-danger' : 'bg-primary';
@@ -760,28 +797,28 @@ function updateProgressBarRealTime() {
                             <div class="mb-3">
                                 <h6 class="text-muted mb-2">Hours Completed${lateText}</h6>
                                 <div class="d-flex justify-content-between align-items-center mb-2">
-                                    <span class="h5 mb-0">${Math.floor(hoursCompleted)} hours ${Math.round((hoursCompleted - Math.floor(hoursCompleted)) * 60)} minutes / ${totalHours} hours</span>
-                                    <span class="badge ${badgeClass}">${percentage.toFixed(1)}%</span>
+                                    <span class="h5 mb-0 fw-bold">${Math.floor(hoursCompleted)} hours ${Math.round((hoursCompleted - Math.floor(hoursCompleted)) * 60)} minutes / ${totalHours} hours</span>
+                                    <span class="badge ${badgeClass}">${cappedPct.toFixed(1)}%</span>
                                 </div>
-                                <div class="progress" style="height: 30px;">
+                                <div class="progress" style="height: 12px; border-radius: 999px; background: #e2e8f0;">
                                     <div class="progress-bar ${progressBarClass}" 
                                          role="progressbar" 
-                                         style="width: ${Math.min(percentage, 100)}%;" 
-                                         aria-valuenow="${hoursCompleted}" 
+                                         style="width: ${cappedPct}%; border-radius: 999px;" 
+                                         aria-valuenow="${Math.min(hoursCompleted, totalHours)}" 
                                          aria-valuemin="0" 
                                          aria-valuemax="${totalHours}">
-                                        ${percentage.toFixed(1)}%
                                     </div>
                                 </div>
+                                ${overtimeBarHtml}
                             </div>
                             <div class="row mt-3">
                                 <div class="col-6 mb-3">
                                     <small class="text-muted d-block">Punch In Time</small>
-                                    <p class="small mb-0 ${isLate ? 'text-danger' : ''}" style="font-size: 0.875rem;">${data.clock_in || 'N/A'}</p>
+                                    <p class="small mb-0 fw-semibold ${isLate ? 'text-danger' : ''}" style="font-size: 0.875rem;">${data.clock_in || 'N/A'}</p>
                                 </div>
                                 <div class="col-6 mb-3">
                                     <small class="text-muted d-block">Punch Out Time</small>
-                                    <p class="small mb-0" style="font-size: 0.875rem;">${data.clock_out || 'N/A'}</p>
+                                    <p class="small mb-0 fw-semibold" style="font-size: 0.875rem;">${data.clock_out || 'N/A'}</p>
                                 </div>
                             </div>
                             ${summaryGridHtml}
@@ -795,24 +832,24 @@ function updateProgressBarRealTime() {
                             <div class="mb-2">
                                 <h6 class="text-muted mb-2">Hours Completed${lateText}</h6>
                                 <div class="d-flex justify-content-between align-items-center mb-2">
-                                    <span class="h5 mb-0">${Math.floor(hoursCompleted)} hours ${Math.round((hoursCompleted - Math.floor(hoursCompleted)) * 60)} minutes / ${totalHours} hours</span>
-                                    <span class="badge ${badgeClass}">${percentage.toFixed(1)}%</span>
+                                    <span class="h5 mb-0 fw-bold">${Math.floor(hoursCompleted)} hours ${Math.round((hoursCompleted - Math.floor(hoursCompleted)) * 60)} minutes / ${totalHours} hours</span>
+                                    <span class="badge ${badgeClass}">${cappedPct.toFixed(1)}%</span>
                                 </div>
-                                <div class="progress" style="height: 30px;">
+                                <div class="progress" style="height: 12px; border-radius: 999px; background: #e2e8f0;">
                                     <div class="progress-bar ${progressBarClass}" 
                                          role="progressbar" 
-                                         style="width: ${Math.min(percentage, 100)}%;" 
-                                         aria-valuenow="${hoursCompleted}" 
+                                         style="width: ${cappedPct}%; border-radius: 999px;" 
+                                         aria-valuenow="${Math.min(hoursCompleted, totalHours)}" 
                                          aria-valuemin="0" 
                                          aria-valuemax="${totalHours}">
-                                        ${percentage.toFixed(1)}%
                                     </div>
                                 </div>
+                                ${overtimeBarHtml}
                             </div>
                             <div class="row mt-3">
                                 <div class="col-6 mb-3">
                                     <small class="text-muted d-block">Punch In Time</small>
-                                    <p class="small mb-0 ${isLate ? 'text-danger' : ''}" style="font-size: 0.875rem;">${data.clock_in || 'N/A'}</p>
+                                    <p class="small mb-0 fw-semibold ${isLate ? 'text-danger' : ''}" style="font-size: 0.875rem;">${data.clock_in || 'N/A'}</p>
                                 </div>
                                 <div class="col-6 mb-3">
                                     <small class="text-muted d-block">Punch Out Time</small>
@@ -829,6 +866,8 @@ function updateProgressBarRealTime() {
                 const hoursCompleted = data.hours_completed || 0;
                 const totalHours = data.total_hours || 0;
                 const percentage = data.percentage || 0;
+                const cappedPct = Math.min(percentage, 100);
+                const overtimeBarHtml = buildOvertimeBar(hoursCompleted, totalHours);
                 
                 const h = Math.floor(hoursCompleted);
                 const m = Math.round((hoursCompleted - h) * 60);
@@ -839,19 +878,19 @@ function updateProgressBarRealTime() {
                         <div class="mb-3">
                             <h6 class="text-muted mb-2">Hours Completed</h6>
                             <div class="d-flex justify-content-between align-items-center mb-2">
-                                <span class="h5 mb-0">${hoursText}</span>
-                                <span class="badge bg-primary">${percentage.toFixed(1)}%</span>
+                                <span class="h5 mb-0 fw-bold">${hoursText}</span>
+                                <span class="badge bg-primary">${cappedPct.toFixed(1)}%</span>
                             </div>
-                            <div class="progress" style="height: 30px;">
+                            <div class="progress" style="height: 12px; border-radius: 999px; background: #e2e8f0;">
                                 <div class="progress-bar bg-primary" 
                                      role="progressbar" 
-                                     style="width: ${Math.min(percentage, 100)}%;" 
-                                     aria-valuenow="${hoursCompleted}" 
+                                     style="width: ${cappedPct}%; border-radius: 999px;" 
+                                     aria-valuenow="${Math.min(hoursCompleted, totalHours)}" 
                                      aria-valuemin="0" 
                                      aria-valuemax="${totalHours}">
-                                    ${percentage.toFixed(1)}%
                                 </div>
                             </div>
+                            ${overtimeBarHtml}
                         </div>
                         <div class="row mt-3">
                             <div class="col-6 mb-3">
@@ -866,11 +905,11 @@ function updateProgressBarRealTime() {
                         ${summaryGridHtml}
                         ${detailedHtml}
                         <!-- Week Navigation -->
-                        <div class="d-flex justify-content-center gap-2 mt-3">
-                            <button type="button" class="btn btn-sm btn-outline-primary" id="prevWeekBtn">
+                        <div class="d-flex justify-content-center gap-2 mt-3 flex-wrap">
+                            <button type="button" class="btn btn-sm btn-outline-primary" id="prevWeekBtn" style="width:auto !important; min-width:max-content !important; height:auto !important; padding:6px 14px !important; display:inline-flex !important; align-items:center; gap:6px; white-space:nowrap;">
                                 <i class="fas fa-chevron-left"></i> Previous Week
                             </button>
-                            <button type="button" class="btn btn-sm btn-outline-primary" id="nextWeekBtn">
+                            <button type="button" class="btn btn-sm btn-outline-primary" id="nextWeekBtn" style="width:auto !important; min-width:max-content !important; height:auto !important; padding:6px 14px !important; display:inline-flex !important; align-items:center; gap:6px; white-space:nowrap;">
                                 Next Week <i class="fas fa-chevron-right"></i>
                             </button>
                         </div>
@@ -897,6 +936,8 @@ function updateProgressBarRealTime() {
                 const hoursCompleted = data.hours_completed || 0;
                 const totalHours = data.total_hours || 0;
                 const percentage = data.percentage || 0;
+                const cappedPct = Math.min(percentage, 100);
+                const overtimeBarHtml = buildOvertimeBar(hoursCompleted, totalHours);
                 
                 const h = Math.floor(hoursCompleted);
                 const m = Math.round((hoursCompleted - h) * 60);
@@ -907,19 +948,19 @@ function updateProgressBarRealTime() {
                         <div class="mb-3">
                             <h6 class="text-muted mb-2">Hours Completed</h6>
                             <div class="d-flex justify-content-between align-items-center mb-2">
-                                <span class="h5 mb-0">${hoursText}</span>
-                                <span class="badge bg-primary">${percentage.toFixed(1)}%</span>
+                                <span class="h5 mb-0 fw-bold">${hoursText}</span>
+                                <span class="badge bg-primary">${cappedPct.toFixed(1)}%</span>
                             </div>
-                            <div class="progress" style="height: 30px;">
+                            <div class="progress" style="height: 12px; border-radius: 999px; background: #e2e8f0;">
                                 <div class="progress-bar bg-primary" 
                                      role="progressbar" 
-                                     style="width: ${Math.min(percentage, 100)}%;" 
-                                     aria-valuenow="${hoursCompleted}" 
+                                     style="width: ${cappedPct}%; border-radius: 999px;" 
+                                     aria-valuenow="${Math.min(hoursCompleted, totalHours)}" 
                                      aria-valuemin="0" 
                                      aria-valuemax="${totalHours}">
-                                    ${percentage.toFixed(1)}%
                                 </div>
                             </div>
+                            ${overtimeBarHtml}
                         </div>
                         <div class="row mt-3">
                             <div class="col-6 mb-3">

@@ -275,14 +275,22 @@
                             $canEditDay = (\Auth::user()->can('Create Attendance') || \Auth::user()->can('Edit Attendance') || \Auth::user()->type == 'company' || \Auth::user()->type == 'hr') && $selectedEmployee;
                         @endphp
 
-                        <div class="attn-day {{ $statusClass }} {{ $isToday ? 'day--today' : '' }} {{ $isWeekend && !$dayData ? 'day--weekend-bg' : '' }} {{ $canEditDay ? 'attn-day--clickable' : '' }}"
-                             title="{{ $title }}{{ $canEditDay ? "\n" . __('Click to edit attendance') : '' }}"
+                        <div class="attn-day {{ $statusClass }} {{ $isToday ? 'day--today' : '' }} {{ $isWeekend && !$dayData ? 'day--weekend-bg' : '' }} {{ $canEditDay ? 'attn-day--clickable' : ($dayData ? 'attn-day--detail' : '') }}"
+                             title="{{ $title }}{{ $canEditDay ? "\n" . __('Click to edit attendance') : ($dayData ? "\n" . __('Click for details') : '') }}"
                              @if($canEditDay)
                              data-date="{{ $dateString }}"
                              data-formatted-date="{{ date('D, d M Y', strtotime($dateString)) }}"
                              data-status="{{ $rawStatus }}"
                              data-clock-in="{{ $clockInVal }}"
                              data-clock-out="{{ $clockOutVal }}"
+                             @elseif($dayData)
+                             data-detail-date="{{ date('D, d M Y', strtotime($dateString)) }}"
+                             data-detail-status="{{ ucfirst(str_replace('_', ' ', $dayData['type'] ?? '')) }}"
+                             data-detail-in="{{ !empty($dayData['clock_in']) && $dayData['clock_in'] != '00:00:00' ? date('h:i A', strtotime($dayData['clock_in'])) : '-' }}"
+                             data-detail-out="{{ !empty($dayData['clock_out']) && $dayData['clock_out'] != '00:00:00' ? date('h:i A', strtotime($dayData['clock_out'])) : '-' }}"
+                             data-detail-reason="{{ $dayData['status_reason'] ?? ($dayData['reason'] ?? '') }}"
+                             data-detail-late="{{ !empty($dayData['late']) && $dayData['late'] != '00:00:00' ? ('#' . $runningLateCount . ' (' . $dayData['late'] . ')' . ($runningLateCount > 3 ? ' - Half Day Deducted' : ' - Grace (' . $runningLateCount . '/3)')) : '' }}"
+                             data-detail-wfh="{{ !empty($dayData['is_wfh']) ? 'Yes' : '' }}"
                              @endif>
 
                             {{-- Day number --}}
@@ -328,14 +336,14 @@
                                     {{-- Indicator badges --}}
                                      <div class="indicator-row" style="flex-wrap:wrap;gap:3px;">
                                          @if(!empty($dayData['is_wfh']))
-                                             <span class="badge-pill-tag" style="background:#0d9488;color:#fff;" title="{{ __('Work From Home') }}">WFH</span>
+                                             <span class="cal-pill-soft cal-pill-teal" title="{{ __('Work From Home') }}">WFH</span>
                                          @endif
                                          @if(!empty($dayData['late']) && $dayData['late'] != '00:00:00')
                                              @if($runningLateCount <= 3)
-                                                 <span class="badge-pill-tag" style="background:rgba(253,126,20,0.15);color:#d05300;" title="{{ __('Late Mark #') . $runningLateCount . ' (3 Late = Half Day Warning) - Late by: ' . $dayData['late'] }}">L{{ $runningLateCount }}/3</span>
+                                                 <span class="cal-pill-soft cal-pill-amber" title="{{ __('Late Mark #') . $runningLateCount . ' (3 Late = Half Day Warning) - Late by: ' . $dayData['late'] }}">L{{ $runningLateCount }}/3</span>
                                                  @php $title .= "\n" . __('Late Mark #') . $runningLateCount . ' (After 3 Lates -> Half Day) - Late by: ' . $dayData['late']; @endphp
                                              @else
-                                                 <span class="badge-pill-tag" style="background:rgba(220,53,69,0.18);color:#bd2130;" title="{{ __('Late Mark #') . $runningLateCount . ' (Half Day Deducted after 3 Lates) - Late by: ' . $dayData['late'] }}">L{{ $runningLateCount }} (HD)</span>
+                                                 <span class="cal-pill-soft cal-pill-red" title="{{ __('Late Mark #') . $runningLateCount . ' (Half Day Deducted after 3 Lates) - Late by: ' . $dayData['late'] }}">L{{ $runningLateCount }}<span class="d-none d-md-inline"> (HD)</span></span>
                                                  @php $title .= "\n" . __('Late Mark #') . $runningLateCount . ' (Half Day Deducted after 3 Lates) - Late by: ' . $dayData['late']; @endphp
                                              @endif
                                          @endif
@@ -347,13 +355,13 @@
                                                  }
                                              @endphp
                                              @if(!empty($hdReason) && strpos($hdReason, 'Late Mark') !== false)
-                                                 <span class="badge-pill-tag" style="background:#fd7e14;color:#fff;" title="{{ $hdReason }}">H: 3+ Late</span>
+                                                 <span class="cal-pill-soft cal-pill-amber" title="{{ $hdReason }}">H<span class="d-none d-md-inline"> · 3+ Late</span></span>
                                              @elseif(!empty($hdReason) && strpos($hdReason, 'No Work Update') !== false)
-                                                 <span class="badge-pill-tag" style="background:#dc3545;color:#fff;" title="{{ $hdReason }}">H: No Update</span>
+                                                 <span class="cal-pill-soft cal-pill-red" title="{{ $hdReason }}">H<span class="d-none d-md-inline"> · No Update</span></span>
                                              @elseif(!empty($hdReason) && strpos($hdReason, 'Missed Punch Out') !== false)
-                                                 <span class="badge-pill-tag" style="background:#6f42c1;color:#fff;" title="{{ $hdReason }}">H: No Punch Out</span>
+                                                 <span class="cal-pill-soft cal-pill-purple" title="{{ $hdReason }}">H<span class="d-none d-md-inline"> · No Out</span></span>
                                              @else
-                                                 <span class="badge-pill-tag" style="background:var(--color-customColor, #5c59e8);color:#fff;" title="{{ !empty($hdReason) ? $hdReason : __('Half Day') }}">{{ !empty($hdReason) ? 'H: ' . \Illuminate\Support\Str::limit($hdReason, 14) : 'H' }}</span>
+                                                 <span class="cal-pill-soft cal-pill-indigo" title="{{ !empty($hdReason) ? $hdReason : __('Half Day') }}">H</span>
                                              @endif
                                          @endif
                                      </div>
@@ -455,6 +463,42 @@
                     </button>
                 </div>
             </form>
+        </div>
+    </div>
+</div>
+
+<!-- Employee Day Details Modal -->
+<div class="modal fade" id="dayDetailModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-sm">
+        <div class="modal-content border-0 shadow-lg" style="border-radius: 16px; overflow: hidden;">
+            <div class="modal-header" style="background: linear-gradient(135deg, #001a3b, #1e3a8a); color: #fff;">
+                <h6 class="modal-title text-white fw-bold mb-0" id="detailDateTitle">Day Details</h6>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body p-3 small">
+                <div class="mb-2 d-flex justify-content-between">
+                    <span class="text-muted fw-semibold">{{ __('Status') }}</span>
+                    <span class="fw-bold text-dark" id="detailStatusVal">-</span>
+                </div>
+                <div class="mb-2 d-flex justify-content-between">
+                    <span class="text-muted fw-semibold">{{ __('Punch In') }}</span>
+                    <span class="fw-semibold text-dark" id="detailInVal">-</span>
+                </div>
+                <div class="mb-2 d-flex justify-content-between">
+                    <span class="text-muted fw-semibold">{{ __('Punch Out') }}</span>
+                    <span class="fw-semibold text-dark" id="detailOutVal">-</span>
+                </div>
+                <div id="detailWfhRow" class="mb-2 d-none justify-content-between">
+                    <span class="text-muted fw-semibold">{{ __('Mode') }}</span>
+                    <span class="badge bg-info text-dark">Work From Home</span>
+                </div>
+                <div id="detailLateRow" class="mb-2 p-2 rounded bg-warning bg-opacity-10 text-dark d-none">
+                    <strong>{{ __('Late Mark:') }}</strong> <span id="detailLateVal"></span>
+                </div>
+                <div id="detailReasonRow" class="p-2 rounded bg-danger bg-opacity-10 text-danger d-none">
+                    <strong>{{ __('Reason:') }}</strong> <span id="detailReasonVal"></span>
+                </div>
+            </div>
         </div>
     </div>
 </div>
@@ -776,6 +820,28 @@
 .ind-nearlate { background: rgba(230,184,0,0.2);   color: #8a6d00; }
 .ind-early   { background: rgba(255,193,7,0.2);   color: #856404; }
 
+.cal-pill-soft {
+    display: inline-block;
+    font-size: 0.62rem;
+    font-weight: 700;
+    line-height: 1.35;
+    padding: 2px 6px;
+    border-radius: 6px;
+    white-space: nowrap;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.cal-pill-red    { background: #fee2e2; color: #b91c1c; border: 1px solid #fecaca; }
+.cal-pill-amber  { background: #fef3c7; color: #b45309; border: 1px solid #fde68a; }
+.cal-pill-purple { background: #ede9fe; color: #6d28d9; border: 1px solid #ddd6fe; }
+.cal-pill-indigo { background: #e0e7ff; color: #3730a3; border: 1px solid #c7d2fe; }
+.cal-pill-teal   { background: #ccfbf1; color: #0f766e; border: 1px solid #99f6e4; }
+.attn-day--detail { cursor: pointer; }
+@media (max-width: 768px) {
+    .cal-pill-soft { font-size: 0.58rem; padding: 1px 5px; }
+}
+
 /* ── Empty state ── */
 .attn-empty-state {
     background: #fff;
@@ -862,6 +928,39 @@
 @push('script-page')
 <script>
 $(document).ready(function() {
+    $(document).on('click', '.attn-day--detail', function() {
+        const $cell = $(this);
+        $('#detailDateTitle').text($cell.attr('data-detail-date') || 'Day Details');
+        $('#detailStatusVal').text($cell.attr('data-detail-status') || '-');
+        $('#detailInVal').text($cell.attr('data-detail-in') || '-');
+        $('#detailOutVal').text($cell.attr('data-detail-out') || '-');
+
+        const wfhVal = $cell.attr('data-detail-wfh');
+        if (wfhVal) {
+            $('#detailWfhRow').removeClass('d-none').addClass('d-flex');
+        } else {
+            $('#detailWfhRow').addClass('d-none').removeClass('d-flex');
+        }
+
+        const lateVal = $cell.attr('data-detail-late');
+        if (lateVal) {
+            $('#detailLateVal').text(lateVal);
+            $('#detailLateRow').removeClass('d-none');
+        } else {
+            $('#detailLateRow').addClass('d-none');
+        }
+
+        const reasonVal = $cell.attr('data-detail-reason');
+        if (reasonVal) {
+            $('#detailReasonVal').text(reasonVal);
+            $('#detailReasonRow').removeClass('d-none');
+        } else {
+            $('#detailReasonRow').addClass('d-none');
+        }
+
+        new bootstrap.Modal(document.getElementById('dayDetailModal')).show();
+    });
+
     // Open Quick Attendance Modal on clicking any calendar cell
     $('.attn-day--clickable').on('click', function(e) {
         var $cell = $(this);

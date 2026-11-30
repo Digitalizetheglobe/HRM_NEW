@@ -36,52 +36,142 @@
 @endsection
 
 @section('content')
+<style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap');
+    .hrm-leave-wrap * { font-family: 'Inter', sans-serif; }
+    .hrm-leave-stat {
+        background: #fff;
+        border: 1px solid #e8edf5;
+        border-radius: 16px;
+        padding: 18px 20px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        box-shadow: 0 2px 10px rgba(0, 26, 59, 0.04);
+        height: 100%;
+        transition: transform 0.18s ease, box-shadow 0.18s ease;
+    }
+    .hrm-leave-stat:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 6px 18px rgba(0, 26, 59, 0.08);
+    }
+    .hrm-leave-stat-label {
+        font-size: 0.72rem;
+        font-weight: 700;
+        color: #64748b;
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+    }
+    .hrm-leave-stat-val {
+        font-size: 1.6rem;
+        font-weight: 800;
+        line-height: 1.2;
+        margin: 4px 0 2px;
+    }
+    .hrm-leave-stat-sub {
+        font-size: 0.75rem;
+        color: #94a3b8;
+        font-weight: 500;
+    }
+    .hrm-leave-stat-icon {
+        width: 46px;
+        height: 46px;
+        border-radius: 12px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 1.3rem;
+        flex-shrink: 0;
+    }
+    .hrm-leave-card {
+        background: #fff;
+        border: 1px solid #e8edf5 !important;
+        border-radius: 16px !important;
+        box-shadow: 0 2px 12px rgba(0, 26, 59, 0.05) !important;
+        overflow: hidden;
+    }
+    .hrm-leave-wrap .nav-tabs {
+        border-bottom: 2px solid #f1f5f9 !important;
+        gap: 8px;
+        padding-bottom: 8px;
+    }
+    .hrm-leave-wrap .nav-tabs .nav-link {
+        border: none !important;
+        border-radius: 8px !important;
+        padding: 8px 16px !important;
+        font-size: 0.84rem !important;
+        font-weight: 700 !important;
+        color: #64748b !important;
+        background: transparent;
+    }
+    .hrm-leave-wrap .nav-tabs .nav-link.active {
+        background: #eff6ff !important;
+        color: #1e3a8a !important;
+    }
+    .hrm-leave-wrap .table thead th {
+        background: #f8fafc !important;
+        color: #6b7280 !important;
+        font-size: 0.72rem !important;
+        font-weight: 700 !important;
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+        border-bottom: 1px solid #f1f5f9 !important;
+        padding: 12px 16px !important;
+    }
+    .hrm-leave-wrap .table tbody td {
+        padding: 14px 16px !important;
+        border-bottom: 1px solid #f8fafc !important;
+        font-size: 0.84rem;
+        vertical-align: middle;
+    }
+    .hrm-leave-wrap .table tbody tr:hover td {
+        background: #fafbfd !important;
+    }
+    .hrm-leave-wrap #reset_filters {
+        width: auto !important;
+        padding: 8px 16px !important;
+        border-radius: 10px !important;
+        white-space: nowrap;
+    }
+</style>
+<div class="hrm-leave-wrap">
 
     @if(\Auth::user()->type == 'employee' && isset($leaveBalances) && count($leaveBalances) > 0)
-    <div class="row">
-        <div class="col-xl-12">
-            <div class="card">
-                <div class="card-body">
-                    <h5 class="mb-3">{{ __('Leave Balance Summary') }}</h5>
-                    <div class="row">
-                        @php
-                            $cardColors = [
-                                'total' => 'bg-primary',
-                                'used' => 'bg-danger',
-                                'remaining' => 'bg-success',
-                                'casual' => 'bg-warning'
-                            ];
-                        @endphp
-                        @foreach($leaveBalances as $index => $balance)
-                            @php
-                                $bg = $cardColors[$balance['type']] ?? 'bg-secondary';
-                            @endphp
-                            <div class="col-md-3 mb-3">
-                                <div class="card {{ $bg }} text-white">
-                                    <div class="card-body text-end">
-                                        <h6 class="text-white mb-2 text-xl">{{ $balance['title'] }}</h6>
-                                        <h3 class="mb-0">
-                                            {{ number_format($balance['value'], 2) }}
-                                        </h3>
-                                        <small class="text-white-50">
-                                            {{ $balance['subtext'] }}
-                                        </small>
-                                    </div>
-                                </div>
-                            </div>
-                        @endforeach
+    <div class="row g-3 mb-4">
+        @php
+            $cardThemes = [
+                'total'     => ['color' => '#1e3a8a', 'bg' => '#eef2ff', 'icon' => 'ti-calendar-event'],
+                'used'      => ['color' => '#dc2626', 'bg' => '#fee2e2', 'icon' => 'ti-calendar-off'],
+                'remaining' => ['color' => '#059669', 'bg' => '#d1fae5', 'icon' => 'ti-check'],
+                'casual'    => ['color' => '#d97706', 'bg' => '#fef3c7', 'icon' => 'ti-calendar-time'],
+            ];
+        @endphp
+        @foreach($leaveBalances as $index => $balance)
+            @php
+                $theme = $cardThemes[$balance['type']] ?? ['color' => '#334155', 'bg' => '#f1f5f9', 'icon' => 'ti-calendar'];
+            @endphp
+            <div class="col-6 col-md-3">
+                <div class="hrm-leave-stat">
+                    <div>
+                        <div class="hrm-leave-stat-label">{{ $balance['title'] }}</div>
+                        <div class="hrm-leave-stat-val" style="color: {{ $theme['color'] }};">{{ number_format($balance['value'], 2) }}</div>
+                        <div class="hrm-leave-stat-sub">{{ $balance['subtext'] }}</div>
+                    </div>
+                    <div class="hrm-leave-stat-icon" style="background: {{ $theme['bg'] }}; color: {{ $theme['color'] }};">
+                        <i class="ti {{ $theme['icon'] }}"></i>
                     </div>
                 </div>
             </div>
-        </div>
+        @endforeach
     </div>
     @endif
 
     <!-- Filters Card - Only show to non-employees -->
     @if(\Auth::user()->type != 'employee')
-    <div class="row">
+    <div class="row mb-3">
         <div class="col-xl-12">
-            <div class="card">
+            <div class="card hrm-leave-card mb-0">
                 <div class="card-body">
                     {{ Form::open(['route' => ['leave.index'], 'method' => 'get', 'id' => 'leave_filter_form']) }}
                     <div class="row align-items-end justify-content-center">
@@ -136,7 +226,7 @@
 
     <div class="row">
         <div class="col-xl-12">
-            <div class="card">
+            <div class="card hrm-leave-card">
                 <div class="card-body">
                     <div class="table-border-style-tab">
                         <ul class="nav nav-tabs" id="leaveTabs" role="tablist">
@@ -504,6 +594,7 @@
             </div>
         </div>
     </div>
+</div>
 @endsection
 
 @push('script-page')

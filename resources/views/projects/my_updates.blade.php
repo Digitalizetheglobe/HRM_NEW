@@ -11,7 +11,7 @@
 
 @section('action-button')
     <div class="d-flex align-items-center gap-3 flex-wrap" style="margin-top: -5px;">
-        <button id="mainCreateBtn" data-bs-toggle="modal" data-bs-target="#addProjectUpdateModal" class="btn btn-sm btn-primary" data-bs-toggle="tooltip" title="{{ __('Create') }}">
+        <button id="mainCreateBtn" data-bs-toggle="modal" data-bs-target="#addGeneralTaskModal" class="btn btn-sm btn-primary" data-bs-toggle="tooltip" title="{{ __('Create') }}">
             <i class="ti ti-plus"></i>
         </button>
     </div>
@@ -291,16 +291,16 @@
     </div>
 
     <div class="hrm-tabs-nav">
-        <button class="hrm-tab-btn active" onclick="switchTab(event, 'project-updates-tab')">
-            <i class="ti ti-calendar-event"></i> {{ __('Project Daily Updates') }}
-        </button>
-        <button class="hrm-tab-btn" onclick="switchTab(event, 'general-tasks-tab')">
+        <button class="hrm-tab-btn active" onclick="switchTab(event, 'general-tasks-tab')">
             <i class="ti ti-checklist"></i> {{ __('General Daily Tasks') }}
+        </button>
+        <button class="hrm-tab-btn" onclick="switchTab(event, 'project-updates-tab')">
+            <i class="ti ti-calendar-event"></i> {{ __('Project Daily Updates') }}
         </button>
     </div>
 
     {{-- Project Daily Updates Tab --}}
-    <div id="project-updates-tab" class="hrm-tab-content active">
+    <div id="project-updates-tab" class="hrm-tab-content">
         {{-- Status Pills --}}
         @php
             $approvedCount = $updates->where('status', 'approved')->count();
@@ -429,7 +429,7 @@
     </div>
 
     {{-- General Daily Tasks Tab --}}
-    <div id="general-tasks-tab" class="hrm-tab-content">
+    <div id="general-tasks-tab" class="hrm-tab-content active">
         <div class="hrm-main-card">
             <div class="hrm-card-hdr">
                 <h5><i class="ti ti-checklist" style="color:#001a3b;"></i> {{ __('General Daily Tasks') }}</h5>
@@ -580,7 +580,7 @@
 
 {{-- Add General Daily Task Modal --}}
 <div class="modal fade hrm-modal" id="addGeneralTaskModal" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog">
+    <div class="modal-dialog modal-lg">
         <div class="modal-content">
             <div class="modal-header">
                 <h5 class="modal-title"><i class="ti ti-plus me-2"></i>{{ __('Add Daily Task') }}</h5>
@@ -589,56 +589,88 @@
             <form id="generalTaskForm" action="{{ route('general-daily-tasks.store') }}" method="POST">
                 @csrf
                 <div class="modal-body">
-                    <div class="mb-3">
-                        <label class="hrm-modal-label"><i class="ti ti-building"></i> {{ __('Project Name (Optional)') }}</label>
-                        <input type="text" name="project_name" class="hrm-modal-input" placeholder="{{ __('e.g. Internal Admin, Temporary Client') }}">
+                    <div class="row g-3 mb-3">
+                        <div class="col-md-6">
+                            <label class="hrm-modal-label"><i class="ti ti-building"></i> {{ __('Project Name (Optional)') }}</label>
+                            <input type="text" name="project_name" class="hrm-modal-input" placeholder="{{ __('e.g. Internal Admin, Temporary Client') }}">
+                        </div>
+                        <div class="col-md-6">
+                            <label class="hrm-modal-label"><i class="ti ti-calendar"></i> {{ __('Work Date') }}</label>
+                            <input type="date" name="work_date" id="general_work_date" class="hrm-modal-input" style="cursor:pointer;" value="{{ request('work_date', date('Y-m-d')) }}" onclick="this.showPicker()" required>
+                        </div>
                     </div>
-                    <div class="mb-3">
-                        <label class="hrm-modal-label"><i class="ti ti-calendar"></i> {{ __('Work Date') }}</label>
-                        <input type="date" name="work_date" class="hrm-modal-input" style="cursor:pointer;" value="{{ request('work_date', date('Y-m-d')) }}" onclick="this.showPicker()" required>
-                    </div>
-                    <div class="mb-3">
-                        <label class="hrm-modal-label"><i class="ti ti-clock"></i> {{ __('Time Duration') }}</label>
+
+                    <div class="mb-3 p-3 rounded-3" style="background:#f8fafc; border:1px solid #e2e8f0;">
+                        <label class="hrm-modal-label"><i class="ti ti-clock"></i> {{ __('Total Day Time Duration') }}</label>
                         <div style="display:flex; gap:10px; align-items:center;">
                             <div style="flex:1;">
                                 <select id="add_hours" class="hrm-modal-input" style="cursor:pointer;" onchange="updateAddDuration()">
-                                    @for($h = 0; $h <= 12; $h++)
+                                    @for($h = 0; $h <= 16; $h++)
                                         <option value="{{ $h }}">{{ $h }} {{ $h == 1 ? 'Hour' : 'Hours' }}</option>
                                     @endfor
                                 </select>
                             </div>
                             <div style="flex:1;">
                                 <select id="add_minutes" class="hrm-modal-input" style="cursor:pointer;" onchange="updateAddDuration()">
-                                    <option value="0">0 Minutes</option>
-                                    <option value="5">5 Minutes</option>
-                                    <option value="10">10 Minutes</option>
-                                    <option value="15">15 Minutes</option>
-                                    <option value="20">20 Minutes</option>
-                                    <option value="25">25 Minutes</option>
-                                    <option value="30">30 Minutes</option>
-                                    <option value="35">35 Minutes</option>
-                                    <option value="40">40 Minutes</option>
-                                    <option value="45">45 Minutes</option>
-                                    <option value="50">50 Minutes</option>
-                                    <option value="55">55 Minutes</option>
+                                    @for($m = 0; $m < 60; $m++)
+                                        <option value="{{ $m }}">{{ $m }} {{ $m == 1 ? 'Minute' : 'Minutes' }}</option>
+                                    @endfor
                                 </select>
                             </div>
                         </div>
-                        <input type="hidden" name="duration" id="add_duration_hidden" required>
-                        <small id="add_duration_display" style="color:#6366f1; font-weight:600; margin-top:6px; display:block;"></small>
+                        <small id="attendanceDurationHint" class="d-block mt-2 text-muted fw-semibold" style="font-size:0.78rem;"></small>
+                        <input type="hidden" name="total_day_minutes" id="total_day_minutes_hidden" value="0" required>
                     </div>
-                    <div class="mb-3">
-                        <label class="hrm-modal-label"><i class="ti ti-heading"></i> {{ __('Task Title') }}</label>
-                        <input type="text" name="task_title" class="hrm-modal-input" required placeholder="{{ __('e.g. Code refactoring, Server Setup') }}">
+
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <label class="hrm-modal-label mb-0"><i class="ti ti-list-check"></i> {{ __('Tasks') }}</label>
+                        <button type="button" id="addGeneralTaskRowBtn" class="btn btn-sm btn-primary" style="width:32px;height:32px;padding:0;display:inline-flex;align-items:center;justify-content:center;border-radius:8px;" title="{{ __('Add Task') }}">
+                            <i class="ti ti-plus"></i>
+                        </button>
                     </div>
-                    <div class="mb-3">
-                        <label class="hrm-modal-label"><i class="ti ti-file-text"></i> {{ __('Task Description') }}</label>
-                        <textarea name="task_description" class="hrm-modal-textarea" rows="4" required placeholder="{{ __('Provide description of the task...') }}"></textarea>
+
+                    <div id="general-tasks-rows" class="d-flex flex-column gap-3 mb-3">
+                        <div class="general-task-item p-3 rounded-3" style="border:1px solid #e2e8f0; background:#fff;">
+                            <div class="d-flex justify-content-between align-items-center mb-2">
+                                <span class="fw-bold small text-primary task-row-badge">{{ __('Task #1') }}</span>
+                            </div>
+                            <div class="row g-2 mb-2">
+                                <div class="col-md-6">
+                                    <label class="hrm-modal-label"><i class="ti ti-heading"></i> {{ __('Task Title') }}</label>
+                                    <input type="text" name="tasks[0][task_title]" class="hrm-modal-input" required placeholder="{{ __('e.g. Code refactoring, Server Setup') }}">
+                                </div>
+                                <div class="col-md-3 col-6">
+                                    <label class="hrm-modal-label"><i class="ti ti-clock"></i> {{ __('Hours') }}</label>
+                                    <select name="tasks[0][hours]" class="hrm-modal-input task-hours-select" style="cursor:pointer;" onchange="recalcTaskDurationMatch()">
+                                        @for($h = 0; $h <= 16; $h++)
+                                            <option value="{{ $h }}">{{ $h }}h</option>
+                                        @endfor
+                                    </select>
+                                </div>
+                                <div class="col-md-3 col-6">
+                                    <label class="hrm-modal-label"><i class="ti ti-clock"></i> {{ __('Minutes') }}</label>
+                                    <select name="tasks[0][minutes]" class="hrm-modal-input task-minutes-select" style="cursor:pointer;" onchange="recalcTaskDurationMatch()">
+                                        @for($m = 0; $m < 60; $m++)
+                                            <option value="{{ $m }}">{{ $m }}m</option>
+                                        @endfor
+                                    </select>
+                                </div>
+                            </div>
+                            <div>
+                                <label class="hrm-modal-label"><i class="ti ti-file-text"></i> {{ __('Task Description (Optional)') }}</label>
+                                <textarea name="tasks[0][task_description]" class="hrm-modal-textarea" rows="2" placeholder="{{ __('Provide description of the task...') }}"></textarea>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div id="taskDurationMatchBar" class="p-2 px-3 rounded-3 small fw-semibold d-flex justify-content-between align-items-center flex-wrap gap-2" style="background:#fef3c7; color:#92400e; border:1px solid #fde68a;">
+                        <span id="taskMatchSummary">Day Time: 8h 0m | Tasks Total: 0h 0m</span>
+                        <span id="taskMatchStatus">Remaining: 8h 0m</span>
                     </div>
                 </div>
                 <div class="modal-footer">
                     <button type="button" class="hrm-modal-btn-cancel" data-bs-dismiss="modal">{{ __('Close') }}</button>
-                    <button type="submit" class="hrm-modal-btn-submit"><i class="ti ti-send"></i> {{ __('Submit Task') }}</button>
+                    <button type="submit" id="submitGeneralTasksBtn" class="hrm-modal-btn-submit" disabled><i class="ti ti-send"></i> {{ __('Submit Task') }}</button>
                 </div>
             </form>
         </div>
@@ -744,13 +776,184 @@
         return parts.length ? parts.join(' ') : '0 min';
     }
 
+    function formatMinsToHM(totalMins) {
+        var h = Math.floor(Math.abs(totalMins) / 60);
+        var m = Math.abs(totalMins) % 60;
+        return h + 'h ' + m + 'm';
+    }
+
     function updateAddDuration() {
         var hours   = parseInt(document.getElementById('add_hours').value) || 0;
         var minutes = parseInt(document.getElementById('add_minutes').value) || 0;
-        var decimal = hours + (minutes / 60);
-        document.getElementById('add_duration_hidden').value = decimal > 0 ? decimal.toFixed(4) : '';
-        document.getElementById('add_duration_display').textContent = decimal > 0 ? '= ' + formatDurationLabel(hours, minutes) : '';
+        var totalDayMins = (hours * 60) + minutes;
+        var hiddenEl = document.getElementById('total_day_minutes_hidden');
+        if (hiddenEl) hiddenEl.value = totalDayMins;
+        recalcTaskDurationMatch();
     }
+
+    function recalcTaskDurationMatch() {
+        var hiddenEl = document.getElementById('total_day_minutes_hidden');
+        if (!hiddenEl) return;
+        var dayMins = parseInt(hiddenEl.value) || 0;
+        var tasksMins = 0;
+
+        document.querySelectorAll('#general-tasks-rows .general-task-item').forEach(function(row, idx) {
+            var badge = row.querySelector('.task-row-badge');
+            if (badge) badge.textContent = 'Task #' + (idx + 1);
+            var h = parseInt(row.querySelector('.task-hours-select').value) || 0;
+            var m = parseInt(row.querySelector('.task-minutes-select').value) || 0;
+            tasksMins += (h * 60) + m;
+        });
+
+        var summaryEl = document.getElementById('taskMatchSummary');
+        var statusEl = document.getElementById('taskMatchStatus');
+        var barEl = document.getElementById('taskDurationMatchBar');
+        var submitBtn = document.getElementById('submitGeneralTasksBtn');
+
+        if (summaryEl) {
+            summaryEl.textContent = 'Day Time: ' + formatMinsToHM(dayMins) + ' | Tasks Total: ' + formatMinsToHM(tasksMins);
+        }
+
+        var diff = dayMins - tasksMins;
+        if (dayMins > 0 && diff === 0) {
+            if (barEl) {
+                barEl.style.background = '#d1fae5';
+                barEl.style.color = '#065f46';
+                barEl.style.borderColor = '#a7f3d0';
+            }
+            if (statusEl) statusEl.textContent = 'Matched! ✓';
+            if (submitBtn) submitBtn.disabled = false;
+        } else if (diff > 0) {
+            if (barEl) {
+                barEl.style.background = '#fef3c7';
+                barEl.style.color = '#92400e';
+                barEl.style.borderColor = '#fde68a';
+            }
+            if (statusEl) statusEl.textContent = 'Remaining: ' + formatMinsToHM(diff);
+            if (submitBtn) submitBtn.disabled = true;
+        } else {
+            if (barEl) {
+                barEl.style.background = '#fee2e2';
+                barEl.style.color = '#991b1b';
+                barEl.style.borderColor = '#fecaca';
+            }
+            if (statusEl) statusEl.textContent = dayMins <= 0 ? 'Select Total Day Time (> 0)' : 'Exceeded by: ' + formatMinsToHM(diff);
+            if (submitBtn) submitBtn.disabled = true;
+        }
+    }
+
+    var generalTaskRowIndex = 1;
+    var addTaskRowBtn = document.getElementById('addGeneralTaskRowBtn');
+    if (addTaskRowBtn) {
+        addTaskRowBtn.addEventListener('click', function() {
+            var container = document.getElementById('general-tasks-rows');
+            var idx = generalTaskRowIndex++;
+            var hoursOptions = '';
+            for (var h = 0; h <= 16; h++) {
+                hoursOptions += '<option value="' + h + '">' + h + 'h</option>';
+            }
+            var minsOptions = '';
+            for (var m = 0; m < 60; m++) {
+                minsOptions += '<option value="' + m + '">' + m + 'm</option>';
+            }
+
+            var html = `
+                <div class="general-task-item p-3 rounded-3" style="border:1px solid #e2e8f0; background:#fff;">
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <span class="fw-bold small text-primary task-row-badge">Task</span>
+                        <button type="button" class="btn btn-sm btn-danger remove-general-task-row" style="width:28px;height:28px;padding:0;display:inline-flex;align-items:center;justify-content:center;border-radius:6px;" title="{{ __('Remove') }}">
+                            <i class="ti ti-trash"></i>
+                        </button>
+                    </div>
+                    <div class="row g-2 mb-2">
+                        <div class="col-md-6">
+                            <label class="hrm-modal-label"><i class="ti ti-heading"></i> {{ __('Task Title') }}</label>
+                            <input type="text" name="tasks[${idx}][task_title]" class="hrm-modal-input" required placeholder="{{ __('e.g. Code refactoring, Server Setup') }}">
+                        </div>
+                        <div class="col-md-3 col-6">
+                            <label class="hrm-modal-label"><i class="ti ti-clock"></i> {{ __('Hours') }}</label>
+                            <select name="tasks[${idx}][hours]" class="hrm-modal-input task-hours-select" style="cursor:pointer;" onchange="recalcTaskDurationMatch()">${hoursOptions}</select>
+                        </div>
+                        <div class="col-md-3 col-6">
+                            <label class="hrm-modal-label"><i class="ti ti-clock"></i> {{ __('Minutes') }}</label>
+                            <select name="tasks[${idx}][minutes]" class="hrm-modal-input task-minutes-select" style="cursor:pointer;" onchange="recalcTaskDurationMatch()">${minsOptions}</select>
+                        </div>
+                    </div>
+                    <div>
+                        <label class="hrm-modal-label"><i class="ti ti-file-text"></i> {{ __('Task Description (Optional)') }}</label>
+                        <textarea name="tasks[${idx}][task_description]" class="hrm-modal-textarea" rows="2" placeholder="{{ __('Provide description of the task...') }}"></textarea>
+                    </div>
+                </div>
+            `;
+            container.insertAdjacentHTML('beforeend', html);
+            recalcTaskDurationMatch();
+        });
+    }
+
+    document.addEventListener('click', function(e) {
+        var rmBtn = e.target.closest('.remove-general-task-row');
+        if (rmBtn) {
+            rmBtn.closest('.general-task-item').remove();
+            recalcTaskDurationMatch();
+        }
+    });
+
+    async function loadAttendanceDurationForDate(workDate) {
+        var hintEl = document.getElementById('attendanceDurationHint');
+        var hoursEl = document.getElementById('add_hours');
+        var minsEl = document.getElementById('add_minutes');
+        if (!workDate || !hoursEl || !minsEl) return;
+
+        if (hintEl) hintEl.textContent = 'Checking Punch In / Punch Out duration...';
+
+        try {
+            var url = "{{ route('general-daily-tasks.attendance-duration') }}?work_date=" + encodeURIComponent(workDate);
+            var res = await fetch(url, { headers: { 'Accept': 'application/json' } });
+            var data = await res.json();
+
+            if (data.found && data.punched_out) {
+                hoursEl.value = data.hours;
+                minsEl.value = data.minutes;
+                if (hintEl) {
+                    hintEl.style.color = '#059669';
+                    hintEl.textContent = 'Punch In: ' + data.clock_in + ' • Punch Out: ' + data.clock_out + ' (Worked: ' + formatMinsToHM(data.total_minutes) + ')';
+                }
+            } else if (data.found && !data.punched_out) {
+                hoursEl.value = 0;
+                minsEl.value = 0;
+                if (hintEl) {
+                    hintEl.style.color = '#d97706';
+                    hintEl.textContent = 'Punched In at ' + data.clock_in + ' (Not punched out yet). Please select day duration.';
+                }
+            } else {
+                hoursEl.value = 0;
+                minsEl.value = 0;
+                if (hintEl) {
+                    hintEl.style.color = '#64748b';
+                    hintEl.textContent = 'No Punch In / Punch Out record found for this date.';
+                }
+            }
+            updateAddDuration();
+        } catch (e) {
+            if (hintEl) hintEl.textContent = '';
+        }
+    }
+
+    document.addEventListener('DOMContentLoaded', function() {
+        updateAddDuration();
+        var workDateInput = document.getElementById('general_work_date');
+        var genModal = document.getElementById('addGeneralTaskModal');
+        if (workDateInput) {
+            workDateInput.addEventListener('change', function() {
+                loadAttendanceDurationForDate(this.value);
+            });
+        }
+        if (genModal && workDateInput) {
+            genModal.addEventListener('shown.bs.modal', function() {
+                loadAttendanceDurationForDate(workDateInput.value);
+            });
+        }
+    });
 
     function updateEditDuration(taskId) {
         var hours   = parseInt(document.getElementById('edit_hours_' + taskId).value) || 0;
@@ -760,12 +963,19 @@
         document.getElementById('edit_duration_display_' + taskId).textContent = decimal > 0 ? '= ' + formatDurationLabel(hours, minutes) : '';
     }
 
-    // Validate Add form: must have duration > 0
+    // Validate Add form: Day Time must match sum of all Tasks Time
     document.getElementById('generalTaskForm').addEventListener('submit', function(e) {
-        var val = parseFloat(document.getElementById('add_duration_hidden').value) || 0;
-        if (val <= 0) {
+        var dayMins = parseInt(document.getElementById('total_day_minutes_hidden').value) || 0;
+        var tasksMins = 0;
+        document.querySelectorAll('#general-tasks-rows .general-task-item').forEach(function(row) {
+            var h = parseInt(row.querySelector('.task-hours-select').value) || 0;
+            var m = parseInt(row.querySelector('.task-minutes-select').value) || 0;
+            tasksMins += (h * 60) + m;
+        });
+        if (dayMins <= 0 || tasksMins !== dayMins) {
             e.preventDefault();
-            alert('Please select a time duration (at least 1 minute).');
+            e.stopImmediatePropagation();
+            show_toastr('Error', 'Total tasks duration must match the Total Day Time Duration.', 'error');
         }
     });
 
@@ -878,7 +1088,14 @@ $(document).ready(function() {
                 }
 
                 // Clear input fields for continuous entry
-                form.find('textarea[name="work_done"], textarea[name="task_description"], input[name="hours_worked"], input[name="duration"], input[name="task_title"]').val('');
+                form.find('textarea[name="work_done"]').val('');
+                form.find('input[name="hours_worked"]').val('');
+                if (form.attr('id') === 'generalTaskForm') {
+                    $('#general-tasks-rows .general-task-item:not(:first)').remove();
+                    form.find('input[name*="[task_title]"], textarea[name*="[task_description]"]').val('');
+                    form.find('select.task-hours-select, select.task-minutes-select').val('0');
+                    recalcTaskDurationMatch();
+                }
                 // Note: project, module, date are kept intact for quick batch entry
             },
             error: function(xhr) {

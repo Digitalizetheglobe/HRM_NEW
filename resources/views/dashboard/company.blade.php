@@ -43,7 +43,8 @@
         justify-content: space-between;
         gap: 16px;
         position: relative;
-        overflow: hidden;
+        overflow: visible;
+        z-index: 15;
     }
     .modern-welcome-hero::after {
         content: "";
@@ -741,8 +742,8 @@
         {{-- =========================================================
              MODERN HERO GREETING & FILTER BAR
              ========================================================= --}}
-        <div class="col-12">
-            <div class="modern-welcome-hero" id="dashboardHeader">
+        <div class="col-12" style="position: relative; z-index: 1050; overflow: visible;">
+            <div class="modern-welcome-hero" id="dashboardHeader" style="overflow: visible; z-index: 1050;">
                 <div>
                     <div class="welcome-pill-badge">
                         <i class="ti ti-shield-check"></i> HRM Company Dashboard
@@ -765,11 +766,11 @@
                         <span>{{ date('l, d M Y') }}</span>
                     </div>
 
-                    <div class="btn-group" style="z-index: 1;">
+                    <div class="btn-group" style="z-index: 1050; position: relative;">
                         <button type="button" class="btn btn-modern-filter dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false" id="dateFilterButton">
                             <i class="ti ti-filter"></i> <span>Today</span>
                         </button>
-                        <ul class="dropdown-menu dropdown-menu-end modern-dropdown-menu">
+                        <ul class="dropdown-menu dropdown-menu-end modern-dropdown-menu" style="z-index: 1060;">
                             <li><a class="dropdown-item" href="#" data-value="today"><i class="ti ti-calendar text-primary"></i> Today</a></li>
                             <li><a class="dropdown-item" href="#" data-value="yesterday"><i class="ti ti-history text-muted"></i> Yesterday</a></li>
                             <li><hr class="dropdown-divider my-1"></li>
@@ -1075,8 +1076,8 @@
                                         </div>
                                         <div class="flex-grow-1 overflow-hidden pe-3">
                                             <div class="d-flex align-items-center gap-2 mb-1">
-                                                <h6 class="mb-0 text-dark fw-bold text-truncate" style="font-size: 14px;">{{ $project->project_name }}</h6>
-                                                <span class="{{ $statusBadge }}">{{ $statusText }}</span>
+                                                <h6 class="mb-0 text-dark fw-bold text-truncate" style="font-size: 14px; min-width: 0;">{{ $project->project_name }}</h6>
+                                                <span class="{{ $statusBadge }}" style="white-space: nowrap; flex-shrink: 0;">{{ $statusText }}</span>
                                             </div>
                                             <p class="text-muted mb-0 text-truncate" style="font-size: 12px;">
                                                 <i class="ti ti-users me-1 text-primary"></i>{{ $assignedText }}

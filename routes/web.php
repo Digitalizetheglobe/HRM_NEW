@@ -322,6 +322,9 @@ Route::middleware(['auth'])->group(function () {
 
 Route::middleware(['auth'])->group(function () {
     Route::get('/project-links', [App\Http\Controllers\ProjectController::class, 'projectLinks'])->name('project-links.index');
+    Route::get('/project-links/export', [App\Http\Controllers\ProjectController::class, 'exportProjectLinks'])->name('project-links.export');
+    Route::post('/project-links', [App\Http\Controllers\ProjectController::class, 'storeProjectLink'])->name('project-links.store');
+    Route::post('/project-links/{project}', [App\Http\Controllers\ProjectController::class, 'updateProjectLinks'])->name('project-links.update');
     Route::get('/todo', [ToDoListController::class, 'index'])->name('todo.index');
     Route::get('todo/create', [ToDoListController::class, 'create'])->name('todo.create');
     
@@ -380,6 +383,7 @@ Route::middleware(['auth'])->group(function () {
     Route::delete('/project-updates/{update}', [\App\Http\Controllers\ProjectDailyUpdateController::class, 'destroy'])->name('project-updates.destroy');
 
     // General Daily Tasks
+    Route::get('/general-daily-tasks/attendance-duration', [\App\Http\Controllers\GeneralDailyTaskController::class, 'attendanceDuration'])->name('general-daily-tasks.attendance-duration');
     Route::post('/general-daily-tasks', [\App\Http\Controllers\GeneralDailyTaskController::class, 'store'])->name('general-daily-tasks.store');
     Route::put('/general-daily-tasks/{task}', [\App\Http\Controllers\GeneralDailyTaskController::class, 'update'])->name('general-daily-tasks.update');
     Route::delete('/general-daily-tasks/{task}', [\App\Http\Controllers\GeneralDailyTaskController::class, 'destroy'])->name('general-daily-tasks.destroy');

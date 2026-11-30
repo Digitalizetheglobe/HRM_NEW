@@ -146,7 +146,7 @@
                                     <div class="form-group col-md-6">
                                         {!! Form::label('password', __('Password'), ['class' => 'form-label']) !!}<span class="text-danger pl-1">*</span>
                                         <div class="alert alert-info mb-2" style="padding: 8px 12px; font-size: 13px;">
-                                            <i class="ti ti-info-circle"></i> <strong>{{ __('Default Password') }}:</strong> RSPL@123
+                                            <i class="ti ti-info-circle"></i> <strong>{{ __('Default Password') }}:</strong> Dtg@123
                                         </div>
                                         <div class="position-relative">
                                             {!! Form::password('password', [
@@ -311,7 +311,7 @@
                                         <div class="form-group col-12 d-flex">
                                             <div class="float-left col-4">
                                                 <label for="document"
-                                                    class="float-left pt-1 form-label">{{ $document->name }} @if ($document->is_required == 1)
+                                                    class="float-left pt-1 form-label">{{ $document->name }} @if ($document->is_required == 1 && \Auth::user()->type === 'employee')
                                                         <span class="text-danger">*</span>
                                                     @endif
                                                 </label>
@@ -326,7 +326,7 @@
                                                         </div>
                                                         <input type="file"
                                                             class="form-control file @error('document') is-invalid @enderror"
-                                                            @if ($document->is_required == 1) required @endif
+                                                            @if ($document->is_required == 1 && \Auth::user()->type === 'employee') required @endif
                                                             name="document[{{ $document->id }}]"
                                                             id="document[{{ $document->id }}]"
                                                             data-filename="{{ $document->id . '_filename' }}"
@@ -345,8 +345,11 @@
                     <!-- Education Section -->
                     <div class="col-md-6">
                         <div class="card em-card">
-                            <div class="card-header">
-                                <h5>{{ __('Education Details') }}</h5>
+                            <div class="card-header d-flex justify-content-between align-items-center">
+                                <h5 class="mb-0">{{ __('Education Details') }}</h5>
+                                <button type="button" class="btn btn-primary btn-sm add-education-row" style="width:34px;height:34px;padding:0;display:inline-flex;align-items:center;justify-content:center;" title="{{ __('Add Education') }}" aria-label="{{ __('Add Education') }}">
+                                    <i class="ti ti-plus"></i>
+                                </button>
                             </div>
                             <div class="card-body employee-detail-create-body">
                                 <div id="education-details-container">
@@ -401,18 +404,7 @@
                                                 </label>
                                             </div>
                                         </div>
-                                      
-                                        <div class="form-group col-md-12 text-end">
-                                            <button type="button" class="btn btn-danger remove-education-row">
-                                                <i class="fa fa-trash"></i> Remove
-                                            </button>
-                                        </div>
                                     </div>
-                                </div>
-                                <div class="form-group mt-3">
-                                    <button type="button" class="btn btn-primary add-education-row">
-                                        <i class="fa fa-plus"></i> Add Education
-                                    </button>
                                 </div>
                             </div>
                         </div>
@@ -614,8 +606,8 @@
                                 class="form-control" placeholder="Enter previous salary">
                         </div>
                         <div class="form-group col-md-12 text-end">
-                            <button type="button" class="btn btn-danger remove-experience-row">
-                                <i class="fa fa-trash"></i> Remove
+                            <button type="button" class="btn btn-danger btn-sm remove-experience-row" style="width:34px;height:34px;padding:0;display:inline-flex;align-items:center;justify-content:center;" title="{{ __('Remove') }}" aria-label="{{ __('Remove') }}">
+                                <i class="ti ti-trash"></i>
                             </button>
                         </div>
                     </div>
@@ -758,8 +750,8 @@
                         </div>
                         
                         <div class="form-group col-md-12 text-end">
-                            <button type="button" class="btn btn-danger remove-education-row">
-                                <i class="fa fa-trash"></i> Remove
+                            <button type="button" class="btn btn-danger btn-sm remove-education-row" style="width:34px;height:34px;padding:0;display:inline-flex;align-items:center;justify-content:center;" title="{{ __('Remove') }}" aria-label="{{ __('Remove') }}">
+                                <i class="ti ti-trash"></i>
                             </button>
                         </div>
                     </div>

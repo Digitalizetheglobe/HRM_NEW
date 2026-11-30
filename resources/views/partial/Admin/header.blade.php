@@ -73,10 +73,14 @@
         }
     } elseif (\Auth::user()->type == 'employee' && !empty(\Auth::user()->employee)) {
         try {
+            $empNotifCutoff = \Carbon\Carbon::parse(\Illuminate\Support\Facades\Cache::get('notif_cleared_at_' . \Auth::id(), now()->subDays(3)));
+            if ($empNotifCutoff->lt(now()->subDays(3))) {
+                $empNotifCutoff = now()->subDays(3);
+            }
             if (\Schema::hasTable('attendance_regularizations')) {
                 $pendingRegularizations = \App\Models\AttendanceRegularization::where('employee_id', \Auth::user()->employee->id)
                     ->whereIn('status', ['Approved', 'Rejected'])
-                    ->where('updated_at', '>=', now()->subDays(3))
+                    ->where('updated_at', '>', $empNotifCutoff)
                     ->orderBy('updated_at', 'desc')
                     ->take(5)
                     ->get();
@@ -87,13 +91,14 @@
         }
     }
 
-    // Employee recent leave status updates (Approved / Rejected in last 3 days)
+    // Employee recent leave status updates (Approved / Rejected since last clear)
     $employeeLeaveUpdates = collect([]);
     if (\Auth::user()->type == 'employee' && !empty(\Auth::user()->employee)) {
         try {
+            $empNotifCutoff = $empNotifCutoff ?? \Carbon\Carbon::parse(\Illuminate\Support\Facades\Cache::get('notif_cleared_at_' . \Auth::id(), now()->subDays(3)));
             $employeeLeaveUpdates = \App\Models\Leave::where('employee_id', \Auth::user()->employee->id)
                 ->whereIn('status', ['Approved', 'Reject', 'Rejected'])
-                ->where('updated_at', '>=', now()->subDays(3))
+                ->where('updated_at', '>', $empNotifCutoff)
                 ->with('leaveType')
                 ->orderBy('updated_at', 'desc')
                 ->take(5)
@@ -118,9 +123,10 @@
                     ->get();
                 $unseenWfhCount = $wfhNotifications->count();
             } elseif (\Auth::user()->type == 'employee' && !empty(\Auth::user()->employee)) {
+                $empNotifCutoff = $empNotifCutoff ?? \Carbon\Carbon::parse(\Illuminate\Support\Facades\Cache::get('notif_cleared_at_' . \Auth::id(), now()->subDays(3)));
                 $wfhNotifications = \App\Models\WorkFromHome::where('employee_id', \Auth::user()->employee->id)
                     ->whereIn('status', ['Approved', 'Rejected'])
-                    ->where('updated_at', '>=', now()->subDays(3))
+                    ->where('updated_at', '>', $empNotifCutoff)
                     ->orderBy('updated_at', 'desc')
                     ->take(5)
                     ->get();
@@ -709,7 +715,7 @@
                     @endphp
                     <div class="notif-item unread">
                         <div class="notif-avatar {{ $regAvatar }}">
-                            <i class="ti ti-clock-edit"></i>
+                            <i class="ti ti-clock"></i>
                         </div>
                         <div class="notif-body-text">
                             <p class="n-title">{{ $regTitle }}</p>
