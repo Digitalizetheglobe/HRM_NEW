@@ -6,7 +6,7 @@
     $profile = \App\Models\Utility::get_file('uploads/avatar/');
     $currantLang = $users->currentLanguage();
     $emailTemplate = App\Models\EmailTemplate::getemailTemplate();
-    $lang = Auth::user()->lang;
+    $lang = Auth::user()->lang ?: ($currantLang ?: 'en');
     $userType = auth()->user()->type;
 
 @endphp
@@ -403,7 +403,7 @@
 
                         @can('Manage Career')
                             <li class="dash-item">
-                                <a class="dash-link text-white hover:text-white hover:bg-[#001a3b] text-base" href="{{ route('career', [\Auth::user()->creatorId(), $lang]) }}"
+                                <a class="dash-link text-white hover:text-white hover:bg-[#001a3b] text-base" href="{{ route('career', [\Auth::user()->creatorId(), $lang ?: ($currantLang ?: 'en')]) }}"
                                     target="_blank">{{ __('Career') }}</a>
                             </li>
                         @endcan

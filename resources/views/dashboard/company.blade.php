@@ -742,8 +742,8 @@
         {{-- =========================================================
              MODERN HERO GREETING & FILTER BAR
              ========================================================= --}}
-        <div class="col-12" style="position: relative; z-index: 1050; overflow: visible;">
-            <div class="modern-welcome-hero" id="dashboardHeader" style="overflow: visible; z-index: 1050;">
+        <div class="col-12" style="position: relative; z-index: 100; overflow: visible;">
+            <div class="modern-welcome-hero" id="dashboardHeader" style="overflow: visible; z-index: 100;">
                 <div>
                     <div class="welcome-pill-badge">
                         <i class="ti ti-shield-check"></i> HRM Company Dashboard
@@ -766,11 +766,11 @@
                         <span>{{ date('l, d M Y') }}</span>
                     </div>
 
-                    <div class="btn-group" style="z-index: 1050; position: relative;">
+                    <div class="btn-group" style="z-index: 105; position: relative;">
                         <button type="button" class="btn btn-modern-filter dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false" id="dateFilterButton">
                             <i class="ti ti-filter"></i> <span>Today</span>
                         </button>
-                        <ul class="dropdown-menu dropdown-menu-end modern-dropdown-menu" style="z-index: 1060;">
+                        <ul class="dropdown-menu dropdown-menu-end modern-dropdown-menu" style="z-index: 110;">
                             <li><a class="dropdown-item" href="#" data-value="today"><i class="ti ti-calendar text-primary"></i> Today</a></li>
                             <li><a class="dropdown-item" href="#" data-value="yesterday"><i class="ti ti-history text-muted"></i> Yesterday</a></li>
                             <li><hr class="dropdown-divider my-1"></li>

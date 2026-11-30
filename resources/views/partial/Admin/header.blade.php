@@ -368,6 +368,29 @@
     padding: 0 !important;
     margin-top: 10px !important;
     animation: slideDown .18s ease;
+    z-index: 1090 !important;
+}
+@media (max-width: 576px) {
+    .dash-header {
+        transform: none !important;
+    }
+    .notif-panel,
+    .notif-panel.show,
+    .notif-panel[data-bs-popper] {
+        position: fixed !important;
+        inset: 66px 12px auto 12px !important;
+        top: 66px !important;
+        left: 12px !important;
+        right: 12px !important;
+        width: calc(100vw - 24px) !important;
+        max-width: calc(100vw - 24px) !important;
+        margin: 0 !important;
+        transform: none !important;
+        z-index: 1090 !important;
+    }
+    .notif-panel .notif-scroll {
+        max-height: 55vh !important;
+    }
 }
 @keyframes slideDown {
     from { opacity: 0; transform: translateY(-8px); }
@@ -673,7 +696,7 @@
                     @endphp
                     <div class="notif-item {{ $isUnreadLeave ? 'unread' : '' }}" data-leave-id="{{ $leave->id }}">
                         <div class="notif-avatar red">
-                            <i class="ti ti-user-pause"></i>
+                            <i class="ti ti-calendar"></i>
                         </div>
                         <div class="notif-body-text">
                             <p class="n-title">{{ $employeeName }} <span style="font-weight:400;color:#94a3b8;"> · {{ $leaveTypeName }}</span></p>
