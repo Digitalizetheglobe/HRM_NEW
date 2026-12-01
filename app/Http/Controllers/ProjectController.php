@@ -347,23 +347,37 @@ class ProjectController extends Controller
 
         $totalWorkingHours = $updates->sum('hours_worked') + $generalTasks->sum('duration');
 
-        $totalAvailableHours = 0;
-        if ($startDate && $endDate) {
-            $period = \Carbon\CarbonPeriod::create($startDate, $endDate);
-            foreach ($period as $date) {
-                if ($date->isWeekday()) {
-                    $totalAvailableHours += 8;
-                } elseif ($date->isSaturday()) {
-                    $totalAvailableHours += 4;
+        $totalAvailableMinutes = 0;
+        if ($employeeId && $startDate && $endDate) {
+            $attendances = \App\Models\AttendanceEmployee::where('employee_id', $employeeId)
+                ->whereBetween('date', [$startDate, $endDate])
+                ->get(['date', 'clock_in', 'clock_out']);
+
+            foreach ($attendances as $att) {
+                if (empty($att->clock_in) || $att->clock_in === '00:00:00' || empty($att->clock_out) || $att->clock_out === '00:00:00') {
+                    continue;
                 }
+                $clockInTs = strtotime($att->date . ' ' . substr($att->clock_in, 0, 5) . ':00');
+                $clockOutTs = strtotime($att->date . ' ' . substr($att->clock_out, 0, 5) . ':00');
+                if ($clockOutTs < $clockInTs) {
+                    $clockOutTs += 86400;
+                }
+                $totalAvailableMinutes += (int) (max($clockOutTs - $clockInTs, 0) / 60);
             }
         }
+        $totalAvailableHours = $totalAvailableMinutes / 60;
+        $loggedMinutes = (int) round(((float) $totalWorkingHours) * 60);
+        $remainingHours = ($totalAvailableMinutes - $loggedMinutes) / 60;
 
-        $remainingHours = $totalAvailableHours - $totalWorkingHours;
+        $yesterday = \Carbon\Carbon::yesterday()->toDateString();
+        $requestedWorkDate = $request->input('work_date');
+        $defaultWorkDate = ($requestedWorkDate && $requestedWorkDate <= $yesterday) ? $requestedWorkDate : $yesterday;
+        $maxWorkDate = $yesterday;
 
         return view('projects.my_updates', compact(
             'updates', 'generalTasks', 'startDate', 'endDate',
-            'totalAvailableHours', 'totalWorkingHours', 'remainingHours', 'myProjects'
+            'totalAvailableHours', 'totalWorkingHours', 'remainingHours', 'myProjects',
+            'defaultWorkDate', 'maxWorkDate'
         ));
     }
 

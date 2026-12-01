@@ -84,7 +84,23 @@ class GeneralDailyTaskController extends Controller
                 'tasks.*.minutes'          => 'required|integer|min:0|max:59',
             ]);
 
-            $totalDayMinutes = (int) $request->total_day_minutes;
+            if ($request->work_date >= Carbon::today()->toDateString()) {
+                $msg = __('Today is not allowed. Add the work update for yesterday or an earlier date.');
+                if ($request->ajax() || $request->wantsJson()) {
+                    return response()->json(['message' => $msg], 422);
+                }
+                return redirect()->back()->withInput()->with('error', $msg);
+            }
+
+            $attendanceMinutes = $this->workedMinutesForDate($employeeId, $request->work_date);
+            if ($attendanceMinutes <= 0) {
+                $msg = __('Punch Out is required before adding a work update. Day duration comes from Punch In and Punch Out.');
+                if ($request->ajax() || $request->wantsJson()) {
+                    return response()->json(['message' => $msg], 422);
+                }
+                return redirect()->back()->withInput()->with('error', $msg);
+            }
+            $totalDayMinutes = $attendanceMinutes;
             $tasksTotalMinutes = 0;
             foreach ($request->tasks as $idx => $t) {
                 $m = ((int) $t['hours'] * 60) + (int) $t['minutes'];
@@ -184,5 +200,27 @@ class GeneralDailyTaskController extends Controller
         $task->delete();
 
         return redirect()->back()->with('success', 'General daily task deleted successfully.');
+    }
+
+    private function workedMinutesForDate($employeeId, $workDate)
+    {
+        $att = AttendanceEmployee::where('employee_id', $employeeId)
+            ->where('date', $workDate)
+            ->first();
+
+        if (!$att || empty($att->clock_in) || $att->clock_in === '00:00:00') {
+            return 0;
+        }
+        if (empty($att->clock_out) || $att->clock_out === '00:00:00') {
+            return 0;
+        }
+
+        $clockInTs = strtotime($att->date . ' ' . substr($att->clock_in, 0, 5) . ':00');
+        $clockOutTs = strtotime($att->date . ' ' . substr($att->clock_out, 0, 5) . ':00');
+        if ($clockOutTs < $clockInTs) {
+            $clockOutTs += 86400;
+        }
+
+        return (int) (max($clockOutTs - $clockInTs, 0) / 60);
     }
 }

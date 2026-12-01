@@ -772,6 +772,15 @@
                                                 </div>
                                                 {{ Form::close() }}
 
+                                                @if (!empty($employeeAttendance) && !empty($employeeAttendance->clock_out) && $employeeAttendance->clock_out != '00:00:00')
+                                                <div class="text-center mt-3">
+                                                    <a href="{{ route('projects.my_updates') }}" class="btn fw-bold"
+                                                        style="background:#fff;color:#4338ca;border:1.5px solid #c7d2fe;border-radius:12px;font-size:14px;padding:8px 22px;">
+                                                        <i class="ti ti-edit me-1"></i>{{ __('Work Update') }}
+                                                    </a>
+                                                </div>
+                                                @endif
+
                                                 {{-- Update Reminder (shown by JS on punch-out fail) --}}
                                                 <div id="gpsMessage" class="d-none mt-3 p-3 rounded-3 d-flex align-items-center justify-content-between gap-3" role="alert"
                                                      style="background:linear-gradient(135deg,#fffbeb,#fef3c7);border:1px solid #fcd34d;color:#92400e;font-size:13px;font-weight:500;">
@@ -1537,8 +1546,11 @@
                     btn.innerHTML = '<i class="fas fa-check"></i> Punched Out';
                 }
 
-                // Reload page immediately
-                window.location.reload();
+                if (type === 'out') {
+                    window.location.href = "{{ route('projects.my_updates') }}";
+                } else {
+                    window.location.reload();
+                }
 
             } catch (error) {
                 // Network or other error

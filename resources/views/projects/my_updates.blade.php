@@ -238,7 +238,7 @@
                         $ahH = (int)floor($ah); $ahM = (int)round(($ah-$ahH)*60);
                         $ahLabel = ($ahH > 0 && $ahM > 0) ? $ahH.'h '.$ahM.'min' : ($ahH > 0 ? $ahH.'h' : $ahM.'min');
                     @endphp
-                    <h3 style="margin:0; font-size:1.5rem; font-weight:800; color:#1e293b;">{{ $ahLabel }}<span style="font-size:1rem; color:#64748b; margin-left:4px;">hrs</span></h3>
+                    <h3 style="margin:0; font-size:1.5rem; font-weight:800; color:#1e293b;">{{ $ahLabel }}</h3>
                 </div>
             </div>
         </div>
@@ -255,7 +255,7 @@
                         $whH = (int)floor($wh); $whM = (int)round(($wh-$whH)*60);
                         $whLabel = ($whH > 0 && $whM > 0) ? $whH.'h '.$whM.'min' : ($whH > 0 ? $whH.'h' : $whM.'min');
                     @endphp
-                    <h3 style="margin:0; font-size:1.5rem; font-weight:800; color:#1e293b;">{{ $whLabel }}<span style="font-size:1rem; color:#64748b; margin-left:4px;">hrs</span></h3>
+                    <h3 style="margin:0; font-size:1.5rem; font-weight:800; color:#1e293b;">{{ $whLabel }}</h3>
                 </div>
             </div>
         </div>
@@ -283,7 +283,7 @@
                             $rhH = (int)floor($rh); $rhM = (int)round(($rh-$rhH)*60);
                             $rhLabel = ($rhH > 0 && $rhM > 0) ? $rhH.'h '.$rhM.'min' : ($rhH > 0 ? $rhH.'h' : ($rhM > 0 ? $rhM.'min' : '0h'));
                         @endphp
-                        {{ $rhLabel }}<span style="font-size:1rem; opacity:0.8; margin-left:4px;">hrs</span>
+                        {{ $rhLabel }}
                     </h3>
                 </div>
             </div>
@@ -589,35 +589,14 @@
             <form id="generalTaskForm" action="{{ route('general-daily-tasks.store') }}" method="POST">
                 @csrf
                 <div class="modal-body">
-                    <div class="row g-3 mb-3">
-                        <div class="col-md-6">
-                            <label class="hrm-modal-label"><i class="ti ti-building"></i> {{ __('Project Name (Optional)') }}</label>
-                            <input type="text" name="project_name" class="hrm-modal-input" placeholder="{{ __('e.g. Internal Admin, Temporary Client') }}">
-                        </div>
-                        <div class="col-md-6">
-                            <label class="hrm-modal-label"><i class="ti ti-calendar"></i> {{ __('Work Date') }}</label>
-                            <input type="date" name="work_date" id="general_work_date" class="hrm-modal-input" style="cursor:pointer;" value="{{ request('work_date', date('Y-m-d')) }}" onclick="this.showPicker()" required>
-                        </div>
+                    <div class="mb-3">
+                        <label class="hrm-modal-label"><i class="ti ti-calendar"></i> {{ __('Work Date') }}</label>
+                        <input type="date" name="work_date" id="general_work_date" class="hrm-modal-input" style="cursor:pointer;" value="{{ $defaultWorkDate }}" max="{{ $maxWorkDate }}" onclick="this.showPicker()" required>
                     </div>
 
                     <div class="mb-3 p-3 rounded-3" style="background:#f8fafc; border:1px solid #e2e8f0;">
                         <label class="hrm-modal-label"><i class="ti ti-clock"></i> {{ __('Total Day Time Duration') }}</label>
-                        <div style="display:flex; gap:10px; align-items:center;">
-                            <div style="flex:1;">
-                                <select id="add_hours" class="hrm-modal-input" style="cursor:pointer;" onchange="updateAddDuration()">
-                                    @for($h = 0; $h <= 16; $h++)
-                                        <option value="{{ $h }}">{{ $h }} {{ $h == 1 ? 'Hour' : 'Hours' }}</option>
-                                    @endfor
-                                </select>
-                            </div>
-                            <div style="flex:1;">
-                                <select id="add_minutes" class="hrm-modal-input" style="cursor:pointer;" onchange="updateAddDuration()">
-                                    @for($m = 0; $m < 60; $m++)
-                                        <option value="{{ $m }}">{{ $m }} {{ $m == 1 ? 'Minute' : 'Minutes' }}</option>
-                                    @endfor
-                                </select>
-                            </div>
-                        </div>
+                        <div id="dayDurationDisplay" class="hrm-modal-input" style="background:#eef2f7; color:#334155; cursor:default;">0 Hours 0 Minutes</div>
                         <small id="attendanceDurationHint" class="d-block mt-2 text-muted fw-semibold" style="font-size:0.78rem;"></small>
                         <input type="hidden" name="total_day_minutes" id="total_day_minutes_hidden" value="0" required>
                     </div>
@@ -690,10 +669,6 @@
                 @csrf
                 @method('PUT')
                 <div class="modal-body">
-                    <div class="mb-3">
-                        <label class="hrm-modal-label"><i class="ti ti-building"></i> {{ __('Project Name (Optional)') }}</label>
-                        <input type="text" name="project_name" class="hrm-modal-input" value="{{ $task->project_name }}" placeholder="{{ __('e.g. Internal Admin, Temporary Client') }}">
-                    </div>
                     <div class="mb-3">
                         <label class="hrm-modal-label"><i class="ti ti-calendar"></i> {{ __('Work Date') }}</label>
                         <input type="date" name="work_date" class="hrm-modal-input" style="cursor:pointer;" value="{{ $task->work_date }}" onclick="this.showPicker()" required>
@@ -782,13 +757,22 @@
         return h + 'h ' + m + 'm';
     }
 
-    function updateAddDuration() {
-        var hours   = parseInt(document.getElementById('add_hours').value) || 0;
-        var minutes = parseInt(document.getElementById('add_minutes').value) || 0;
-        var totalDayMins = (hours * 60) + minutes;
+    function setDayDuration(totalMinutes) {
+        totalMinutes = Math.max(0, parseInt(totalMinutes, 10) || 0);
         var hiddenEl = document.getElementById('total_day_minutes_hidden');
-        if (hiddenEl) hiddenEl.value = totalDayMins;
+        var displayEl = document.getElementById('dayDurationDisplay');
+        if (hiddenEl) hiddenEl.value = totalMinutes;
+        if (displayEl) {
+            var hours = Math.floor(totalMinutes / 60);
+            var minutes = totalMinutes % 60;
+            displayEl.textContent = hours + (hours === 1 ? ' Hour ' : ' Hours ') + minutes + (minutes === 1 ? ' Minute' : ' Minutes');
+        }
         recalcTaskDurationMatch();
+    }
+
+    function updateAddDuration() {
+        var hiddenEl = document.getElementById('total_day_minutes_hidden');
+        setDayDuration(hiddenEl ? hiddenEl.value : 0);
     }
 
     function recalcTaskDurationMatch() {
@@ -900,9 +884,7 @@
 
     async function loadAttendanceDurationForDate(workDate) {
         var hintEl = document.getElementById('attendanceDurationHint');
-        var hoursEl = document.getElementById('add_hours');
-        var minsEl = document.getElementById('add_minutes');
-        if (!workDate || !hoursEl || !minsEl) return;
+        if (!workDate) return;
 
         if (hintEl) hintEl.textContent = 'Checking Punch In / Punch Out duration...';
 
@@ -912,28 +894,24 @@
             var data = await res.json();
 
             if (data.found && data.punched_out) {
-                hoursEl.value = data.hours;
-                minsEl.value = data.minutes;
+                setDayDuration(data.total_minutes);
                 if (hintEl) {
                     hintEl.style.color = '#059669';
                     hintEl.textContent = 'Punch In: ' + data.clock_in + ' • Punch Out: ' + data.clock_out + ' (Worked: ' + formatMinsToHM(data.total_minutes) + ')';
                 }
             } else if (data.found && !data.punched_out) {
-                hoursEl.value = 0;
-                minsEl.value = 0;
+                setDayDuration(0);
                 if (hintEl) {
                     hintEl.style.color = '#d97706';
-                    hintEl.textContent = 'Punched In at ' + data.clock_in + ' (Not punched out yet). Please select day duration.';
+                    hintEl.textContent = 'Punched In at ' + data.clock_in + ' (Not punched out yet).';
                 }
             } else {
-                hoursEl.value = 0;
-                minsEl.value = 0;
+                setDayDuration(0);
                 if (hintEl) {
                     hintEl.style.color = '#64748b';
                     hintEl.textContent = 'No Punch In / Punch Out record found for this date.';
                 }
             }
-            updateAddDuration();
         } catch (e) {
             if (hintEl) hintEl.textContent = '';
         }
@@ -1012,13 +990,7 @@
             addGeneralModal.addEventListener('show.bs.modal', function () {
                 let form = document.getElementById('generalTaskForm');
                 form.reset();
-                form.querySelector('input[name="project_name"]').value = '';
-                form.querySelector('input[name="task_title"]').value = '';
-                form.querySelector('textarea[name="task_description"]').value = '';
-                document.getElementById('add_hours').value = '0';
-                document.getElementById('add_minutes').value = '0';
-                document.getElementById('add_duration_hidden').value = '';
-                document.getElementById('add_duration_display').textContent = '';
+                setDayDuration(0);
             });
         }
 
@@ -1087,16 +1059,11 @@ $(document).ready(function() {
                     show_toastr('Success', '{{ __('Saved successfully.') }}', 'success');
                 }
 
-                // Clear input fields for continuous entry
-                form.find('textarea[name="work_done"]').val('');
-                form.find('input[name="hours_worked"]').val('');
-                if (form.attr('id') === 'generalTaskForm') {
-                    $('#general-tasks-rows .general-task-item:not(:first)').remove();
-                    form.find('input[name*="[task_title]"], textarea[name*="[task_description]"]').val('');
-                    form.find('select.task-hours-select, select.task-minutes-select').val('0');
-                    recalcTaskDurationMatch();
+                var modalEl = form.closest('.modal');
+                if (modalEl.length && window.bootstrap) {
+                    var instance = bootstrap.Modal.getInstance(modalEl[0]) || bootstrap.Modal.getOrCreateInstance(modalEl[0]);
+                    instance.hide();
                 }
-                // Note: project, module, date are kept intact for quick batch entry
             },
             error: function(xhr) {
                 submitBtn.html(originalText).prop('disabled', false);
