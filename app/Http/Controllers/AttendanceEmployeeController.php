@@ -1320,6 +1320,55 @@ namespace App\Http\Controllers;
             ]);
         }
 
+        public function updateDashboardPunch(Request $request)
+        {
+            if (!in_array(\Auth::user()->type, ['company', 'hr', 'Director'])) {
+                return response()->json(['success' => false, 'message' => __('Permission denied.')], 403);
+            }
+
+            $request->validate([
+                'id' => 'required|integer',
+                'clock_in' => 'required|date_format:H:i',
+                'clock_out' => 'nullable|date_format:H:i',
+            ]);
+
+            $record = AttendanceEmployee::with('employee')->find($request->id);
+
+            if (!$record || !$record->employee || $record->employee->created_by != \Auth::user()->creatorId()) {
+                return response()->json(['success' => false, 'message' => __('Attendance record not found.')], 404);
+            }
+
+            $hasOut = !empty($record->clock_out) && $record->clock_out !== '00:00:00';
+            $clockIn = $request->clock_in . ':00';
+
+            $record->clock_in = $clockIn;
+            $record->late = $this->calculateLateMark($clockIn, $record->date, $record->employee_id) ?: '00:00:00';
+            $record->early_arrival = $this->calculateEarlyArrival($clockIn, $record->date, $record->employee_id) ?: '00:00:00';
+
+            if ($hasOut) {
+                if (empty($request->clock_out)) {
+                    return response()->json(['success' => false, 'message' => __('Punch Out time is required.')], 422);
+                }
+                $clockOut = $request->clock_out . ':00';
+                if (strtotime($clockOut) <= strtotime($clockIn)) {
+                    return response()->json(['success' => false, 'message' => __('Punch Out must be after Punch In.')], 422);
+                }
+                $workedHours = (strtotime($clockOut) - strtotime($clockIn)) / 3600;
+                $statusData = $this->determineStatus($record->date, $workedHours, $record->employee_id, $clockIn);
+                $record->clock_out = $clockOut;
+                $record->status = $statusData['status'];
+                $record->status_reason = $statusData['reason'];
+                $record->early_leaving = $this->calculateEarlyLeaving($clockOut, $record->date, $record->employee_id) ?: '00:00:00';
+            }
+
+            $record->save();
+
+            return response()->json([
+                'success' => true,
+                'message' => $hasOut ? __('Punch In and Punch Out updated.') : __('Punch In updated.'),
+            ]);
+        }
+
         /**
          * Apply an approved attendance regularization directly to AttendanceEmployee.
          */

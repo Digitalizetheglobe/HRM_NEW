@@ -84,8 +84,8 @@ class GeneralDailyTaskController extends Controller
                 'tasks.*.minutes'          => 'required|integer|min:0|max:59',
             ]);
 
-            if ($request->work_date >= Carbon::today()->toDateString()) {
-                $msg = __('Today is not allowed. Add the work update for yesterday or an earlier date.');
+            if ($request->work_date > Carbon::today()->toDateString()) {
+                $msg = __('A future date is not allowed.');
                 if ($request->ajax() || $request->wantsJson()) {
                     return response()->json(['message' => $msg], 422);
                 }

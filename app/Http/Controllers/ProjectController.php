@@ -369,10 +369,20 @@ class ProjectController extends Controller
         $loggedMinutes = (int) round(((float) $totalWorkingHours) * 60);
         $remainingHours = ($totalAvailableMinutes - $loggedMinutes) / 60;
 
+        $today = \Carbon\Carbon::today()->toDateString();
         $yesterday = \Carbon\Carbon::yesterday()->toDateString();
+        $punchedOutToday = false;
+        if ($employeeId) {
+            $todayAttendance = \App\Models\AttendanceEmployee::where('employee_id', $employeeId)
+                ->where('date', $today)
+                ->first(['clock_in', 'clock_out']);
+            $punchedOutToday = $todayAttendance
+                && !empty($todayAttendance->clock_in) && $todayAttendance->clock_in !== '00:00:00'
+                && !empty($todayAttendance->clock_out) && $todayAttendance->clock_out !== '00:00:00';
+        }
+        $maxWorkDate = $punchedOutToday ? $today : $yesterday;
         $requestedWorkDate = $request->input('work_date');
-        $defaultWorkDate = ($requestedWorkDate && $requestedWorkDate <= $yesterday) ? $requestedWorkDate : $yesterday;
-        $maxWorkDate = $yesterday;
+        $defaultWorkDate = ($requestedWorkDate && $requestedWorkDate <= $maxWorkDate) ? $requestedWorkDate : $maxWorkDate;
 
         return view('projects.my_updates', compact(
             'updates', 'generalTasks', 'startDate', 'endDate',

@@ -967,7 +967,16 @@
                                                     }
                                                 }
                                             @endphp
-                                            <tr>
+                                            @php
+                                                $hasPunchOut = !empty($data['clock_out']) && $data['clock_out'] !== '--:--' && $data['clock_out'] !== '00:00:00';
+                                            @endphp
+                                            <tr class="attendance-punch-row" style="cursor:pointer;" title="{{ __('Click to update punch time') }}"
+                                                data-id="{{ $data['id'] ?? '' }}"
+                                                data-name="{{ $data['employee']->name ?? 'N/A' }}"
+                                                data-date="{{ $data['date'] ?? '' }}"
+                                                data-in="{{ !empty($data['clock_in']) ? substr($data['clock_in'], 0, 5) : '' }}"
+                                                data-out="{{ $hasPunchOut ? substr($data['clock_out'], 0, 5) : '' }}"
+                                                data-has-out="{{ $hasPunchOut ? 1 : 0 }}">
                                                 <td class="fw-bold">{{ $data['employee']->name ?? 'N/A' }}</td>
                                                 <td><span class="time-badge text-success">{{ $data['clock_in'] ?? '--:--' }}</span></td>
                                                 <td><span class="time-badge">{{ $data['clock_out'] ?? '--:--' }}</span></td>
@@ -987,6 +996,101 @@
                         </div>
                     </div>
                 </div>
+
+                <div class="modal fade" id="dashboardPunchModal" tabindex="-1" aria-hidden="true">
+                    <div class="modal-dialog modal-dialog-centered">
+                        <div class="modal-content" style="border:none; border-radius:16px;">
+                            <div class="modal-header" style="background:#0f172a; color:#fff;">
+                                <h5 class="modal-title" id="dashboardPunchTitle" style="color:#fff;">{{ __('Update Punch Time') }}</h5>
+                                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                            </div>
+                            <form id="dashboardPunchForm">
+                                <div class="modal-body" style="color:#0f172a; background:#fff;">
+                                    <p class="mb-3 fw-semibold" id="dashboardPunchEmployee" style="color:#0f172a; font-size:16px;"></p>
+                                    <input type="hidden" name="id" id="dashboardPunchId">
+                                    <div class="punch-time-block mb-3">
+                                        <div class="punch-time-label">{{ __('Punch In') }}</div>
+                                        <div class="punch-time-readout" id="dashboardPunchInRead">--:--</div>
+                                        <div class="punch-time-row">
+                                            <label>
+                                                <span>{{ __('Hour') }}</span>
+                                                <select class="punch-hour" id="dashboardPunchInHour" required></select>
+                                            </label>
+                                            <label>
+                                                <span>{{ __('Minute') }}</span>
+                                                <select class="punch-minute" id="dashboardPunchInMinute" required></select>
+                                            </label>
+                                        </div>
+                                        <input type="hidden" name="clock_in" id="dashboardPunchIn">
+                                    </div>
+                                    <div class="punch-time-block mb-0" id="dashboardPunchOutWrap">
+                                        <div class="punch-time-label">{{ __('Punch Out') }}</div>
+                                        <div class="punch-time-readout" id="dashboardPunchOutRead">--:--</div>
+                                        <div class="punch-time-row">
+                                            <label>
+                                                <span>{{ __('Hour') }}</span>
+                                                <select class="punch-hour" id="dashboardPunchOutHour"></select>
+                                            </label>
+                                            <label>
+                                                <span>{{ __('Minute') }}</span>
+                                                <select class="punch-minute" id="dashboardPunchOutMinute"></select>
+                                            </label>
+                                        </div>
+                                        <input type="hidden" name="clock_out" id="dashboardPunchOut">
+                                    </div>
+                                    <div class="text-danger small mt-2" id="dashboardPunchError" style="display:none;"></div>
+                                </div>
+                                <div class="modal-footer" style="background:#fff;">
+                                    <button type="button" class="btn btn-light" data-bs-dismiss="modal">{{ __('Cancel') }}</button>
+                                    <button type="submit" class="btn btn-primary" id="dashboardPunchSave">{{ __('Update') }}</button>
+                                </div>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+                <style>
+                    #dashboardPunchModal .punch-time-label {
+                        font-size: 13px;
+                        font-weight: 700;
+                        color: #334155;
+                        margin-bottom: 4px;
+                    }
+                    #dashboardPunchModal .punch-time-readout {
+                        font-size: 28px;
+                        font-weight: 800;
+                        color: #0f172a;
+                        letter-spacing: 0.5px;
+                        line-height: 1.2;
+                        margin-bottom: 8px;
+                    }
+                    #dashboardPunchModal .punch-time-row {
+                        display: flex;
+                        gap: 10px;
+                    }
+                    #dashboardPunchModal .punch-time-row label {
+                        flex: 1;
+                        margin: 0;
+                    }
+                    #dashboardPunchModal .punch-time-row span {
+                        display: block;
+                        font-size: 12px;
+                        font-weight: 600;
+                        color: #64748b;
+                        margin-bottom: 4px;
+                    }
+                    #dashboardPunchModal .punch-time-row select {
+                        width: 100%;
+                        height: 48px;
+                        font-size: 18px;
+                        font-weight: 700;
+                        color: #0f172a !important;
+                        background: #ffffff !important;
+                        border: 1px solid #cbd5e1;
+                        border-radius: 10px;
+                        padding: 0 12px;
+                        appearance: auto;
+                    }
+                </style>
 
                 <!-- Yet To Arrive Card -->
                 <div class="col-12 col-md-4 mb-4">
@@ -1854,7 +1958,99 @@
                 });
             };
 
+            window.currentDashFilter = { type: 'today', date: null };
+
+            function fillPunchSelect($select, max) {
+                if ($select.children().length) return;
+                for (let i = 0; i <= max; i++) {
+                    const value = String(i).padStart(2, '0');
+                    $select.append($('<option>', { value: value, text: value }));
+                }
+            }
+            fillPunchSelect($('#dashboardPunchInHour, #dashboardPunchOutHour'), 23);
+            fillPunchSelect($('#dashboardPunchInMinute, #dashboardPunchOutMinute'), 59);
+
+            function setPunchParts(hourId, minuteId, hiddenId, readId, timeValue) {
+                const parts = (timeValue || '00:00').split(':');
+                const hour = (parts[0] || '00').padStart(2, '0');
+                const minute = (parts[1] || '00').padStart(2, '0');
+                $('#' + hourId).val(hour);
+                $('#' + minuteId).val(minute);
+                const shown = hour + ':' + minute;
+                $('#' + hiddenId).val(shown);
+                $('#' + readId).text(shown);
+            }
+            function syncPunchParts(hourId, minuteId, hiddenId, readId) {
+                const shown = $('#' + hourId).val() + ':' + $('#' + minuteId).val();
+                $('#' + hiddenId).val(shown);
+                $('#' + readId).text(shown);
+            }
+            $('#dashboardPunchInHour, #dashboardPunchInMinute').on('change', function () {
+                syncPunchParts('dashboardPunchInHour', 'dashboardPunchInMinute', 'dashboardPunchIn', 'dashboardPunchInRead');
+            });
+            $('#dashboardPunchOutHour, #dashboardPunchOutMinute').on('change', function () {
+                syncPunchParts('dashboardPunchOutHour', 'dashboardPunchOutMinute', 'dashboardPunchOut', 'dashboardPunchOutRead');
+            });
+
+            $(document).on('click', '#attendanceTable tbody tr.attendance-punch-row', function () {
+                const id = $(this).data('id');
+                if (!id) return;
+                const hasOut = String($(this).data('has-out')) === '1';
+                $('#dashboardPunchId').val(id);
+                $('#dashboardPunchEmployee').text($(this).data('name') || '');
+                setPunchParts('dashboardPunchInHour', 'dashboardPunchInMinute', 'dashboardPunchIn', 'dashboardPunchInRead', $(this).attr('data-in') || '00:00');
+                $('#dashboardPunchTitle').text(hasOut ? '{{ __('Update Punch In and Punch Out') }}' : '{{ __('Update Punch In') }}');
+                if (hasOut) {
+                    $('#dashboardPunchOutWrap').show();
+                    $('#dashboardPunchOutHour, #dashboardPunchOutMinute').prop('required', true);
+                    setPunchParts('dashboardPunchOutHour', 'dashboardPunchOutMinute', 'dashboardPunchOut', 'dashboardPunchOutRead', $(this).attr('data-out') || '00:00');
+                } else {
+                    $('#dashboardPunchOutWrap').hide();
+                    $('#dashboardPunchOutHour, #dashboardPunchOutMinute').prop('required', false);
+                    $('#dashboardPunchOut').val('');
+                }
+                $('#dashboardPunchError').hide().text('');
+                bootstrap.Modal.getOrCreateInstance(document.getElementById('dashboardPunchModal')).show();
+            });
+
+            $('#dashboardPunchForm').on('submit', function (e) {
+                e.preventDefault();
+                syncPunchParts('dashboardPunchInHour', 'dashboardPunchInMinute', 'dashboardPunchIn', 'dashboardPunchInRead');
+                const hasOut = $('#dashboardPunchOutWrap').is(':visible');
+                if (hasOut) {
+                    syncPunchParts('dashboardPunchOutHour', 'dashboardPunchOutMinute', 'dashboardPunchOut', 'dashboardPunchOutRead');
+                    if ($('#dashboardPunchOut').val() <= $('#dashboardPunchIn').val()) {
+                        $('#dashboardPunchError').text('{{ __('Punch Out must be after Punch In.') }}').show();
+                        return;
+                    }
+                }
+                const btn = $('#dashboardPunchSave');
+                btn.prop('disabled', true);
+                $.ajax({
+                    url: '{{ route('attendance.dashboard-punch') }}',
+                    type: 'POST',
+                    data: {
+                        _token: '{{ csrf_token() }}',
+                        id: $('#dashboardPunchId').val(),
+                        clock_in: $('#dashboardPunchIn').val(),
+                        clock_out: hasOut ? $('#dashboardPunchOut').val() : ''
+                    },
+                    success: function (response) {
+                        btn.prop('disabled', false);
+                        bootstrap.Modal.getInstance(document.getElementById('dashboardPunchModal')).hide();
+                        const filter = window.currentDashFilter || { type: 'today', date: null };
+                        loadDashboardData(filter.type, filter.date);
+                    },
+                    error: function (xhr) {
+                        btn.prop('disabled', false);
+                        const msg = (xhr.responseJSON && (xhr.responseJSON.message || (xhr.responseJSON.errors && Object.values(xhr.responseJSON.errors)[0][0]))) || '{{ __('Unable to update punch time.') }}';
+                        $('#dashboardPunchError').text(msg).show();
+                    }
+                });
+            });
+
             function loadDashboardData(filterType, customDate = null) {
+                window.currentDashFilter = { type: filterType, date: customDate };
                 let url = '{{ route("dashboard.filter") }}';
                 let data = {
                     _token: '{{ csrf_token() }}',
@@ -1937,11 +2133,15 @@
                 data.forEach(function(item) {
                     let row = '';
                     if (tableType === 'attendance') {
-                        row = `<tr>
-                            <td>${item.employee ? item.employee.name : 'N/A'}</td>
-                            <td>${item.clock_in || '--:--'}</td>
-                            <td>${item.clock_out || '--:--'}</td>
-                            <td>${item.total_working_hours || '--:--'}</td>
+                        const empName = item.employee && item.employee.name ? item.employee.name : 'N/A';
+                        const hasOut = item.clock_out && item.clock_out !== '--:--' && item.clock_out !== '00:00:00';
+                        const inVal = (item.clock_in || '').substring(0, 5);
+                        const outVal = hasOut ? item.clock_out.substring(0, 5) : '';
+                        row = `<tr class="attendance-punch-row" style="cursor:pointer;" title="Click to update punch time" data-id="${item.id || ''}" data-name="${empName.replace(/"/g, '&quot;')}" data-date="${item.date || ''}" data-in="${inVal}" data-out="${outVal}" data-has-out="${hasOut ? 1 : 0}">
+                            <td class="fw-bold">${empName}</td>
+                            <td><span class="time-badge text-success">${item.clock_in || '--:--'}</span></td>
+                            <td><span class="time-badge">${item.clock_out || '--:--'}</span></td>
+                            <td><span class="badge rounded-pill bg-light text-dark fw-bold px-3 py-1">${item.total_working_hours || '--:--'}</span></td>
                         </tr>`;
                     } else if (tableType === 'notClockIn') {
                         row = `<tr>

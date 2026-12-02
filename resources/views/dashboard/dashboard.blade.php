@@ -774,7 +774,7 @@
 
                                                 @if (!empty($employeeAttendance) && !empty($employeeAttendance->clock_out) && $employeeAttendance->clock_out != '00:00:00')
                                                 <div class="text-center mt-3">
-                                                    <a href="{{ route('projects.my_updates') }}" class="btn fw-bold"
+                                                    <a href="{{ route('projects.my_updates', ['work_date' => date('Y-m-d'), 'start_date' => date('Y-m-d'), 'end_date' => date('Y-m-d')]) }}" class="btn fw-bold"
                                                         style="background:#fff;color:#4338ca;border:1.5px solid #c7d2fe;border-radius:12px;font-size:14px;padding:8px 22px;">
                                                         <i class="ti ti-edit me-1"></i>{{ __('Work Update') }}
                                                     </a>
@@ -1547,7 +1547,7 @@
                 }
 
                 if (type === 'out') {
-                    window.location.href = "{{ route('projects.my_updates') }}";
+                    window.location.href = "{{ route('projects.my_updates', ['work_date' => date('Y-m-d'), 'start_date' => date('Y-m-d'), 'end_date' => date('Y-m-d')]) }}";
                 } else {
                     window.location.reload();
                 }

@@ -617,6 +617,8 @@ class HomeController extends Controller
                     ->get()
                     ->map(function ($attendance) {
                         return [
+                            'id' => $attendance->id,
+                            'date' => $attendance->date,
                             'employee' => $attendance->employee,
                             'clock_in' => $attendance->clock_in,
                             'clock_in_location' => $attendance->clock_in_location ?? 'Location not captured yet',
@@ -911,6 +913,8 @@ class HomeController extends Controller
             }
 
             return [
+                'id' => $attendance->id,
+                'date' => $attendance->date,
                 'employee' => $attendance->employee,
                 'clock_in' => $attendance->clock_in,
                 'clock_in_location' => $attendance->clock_in_location ?? 'Location not captured yet',

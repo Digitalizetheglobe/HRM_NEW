@@ -1368,6 +1368,12 @@ Route::group(['middleware' => ['auth']], function () {
         ]
     );
 
+    Route::post('attendance/dashboard-punch', [AttendanceEmployeeController::class, 'updateDashboardPunch'])->name('attendance.dashboard-punch')->middleware(
+        [
+            'auth',
+            'XSS',
+        ]
+    );
     Route::post('attendance-calendar/quick-update', [AttendanceEmployeeController::class, 'quickUpdateAttendance'])->name('attendance.calendar.quick-update')->middleware(
         [
             'auth',
