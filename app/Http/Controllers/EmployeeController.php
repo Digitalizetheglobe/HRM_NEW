@@ -793,7 +793,7 @@
             $result = date("H:i", strtotime($settings['company_end_time'] ?? "00:00") - $secs);
             
             // Get name parts
-            $employeeFirstName = !empty($employees->name) ? trim($employees->name) : '';
+            $employeeFirstName = $employees->givenName();
             $employeeMiddleName = !empty($employees->middle_name) ? trim($employees->middle_name) : '';
             $employeeLastName = !empty($employees->last_name) ? trim($employees->last_name) : '';
             
@@ -857,7 +857,7 @@
             $result = date("H:i", strtotime($settings['company_end_time']) - $secs);
 
             // Get name parts
-            $employeeFirstName = !empty($employees->name) ? trim($employees->name) : '';
+            $employeeFirstName = $employees->givenName();
             $employeeMiddleName = !empty($employees->middle_name) ? trim($employees->middle_name) : '';
             $employeeLastName = !empty($employees->last_name) ? trim($employees->last_name) : '';
             
@@ -932,7 +932,7 @@
 
             if (!empty($termination->termination_date)) {
                 // Get name parts (same as joining letter)
-                $employeeFirstName = !empty($employees->name) ? trim($employees->name) : '';
+                $employeeFirstName = $employees->givenName();
                 $employeeMiddleName = !empty($employees->middle_name) ? trim($employees->middle_name) : '';
                 $employeeLastName = !empty($employees->last_name) ? trim($employees->last_name) : '';
                 
@@ -994,7 +994,7 @@
 
             if (!empty($termination->termination_date)) {
                 // Get name parts (same as joining letter)
-                $employeeFirstName = !empty($employees->name) ? trim($employees->name) : '';
+                $employeeFirstName = $employees->givenName();
                 $employeeMiddleName = !empty($employees->middle_name) ? trim($employees->middle_name) : '';
                 $employeeLastName = !empty($employees->last_name) ? trim($employees->last_name) : '';
                 

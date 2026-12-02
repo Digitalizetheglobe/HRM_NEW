@@ -51,7 +51,7 @@ class TimeSheetController extends Controller
         // Store filtered timesheets in session for export
         session(['export_timesheets' => $timeSheets]);
 
-        $employeesList = Employee::pluck('name', 'id')->prepend(__('Select Employee'), '');
+        $employeesList = Employee::orderBy('name')->get()->pluck('name', 'id')->prepend(__('Select Employee'), '');
         
         if ($request->ajax()) {
             return view('timesheet.partials.table', compact('timeSheets'));

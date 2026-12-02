@@ -15,7 +15,7 @@
                     if (file_exists($imagePath)) {
                         $src = 'data:image/png;base64,' . base64_encode(file_get_contents($imagePath));
                     }
-                    $fullName = trim($employees->name . ' ' . ($employees->middle_name ?? '') . ' ' . ($employees->last_name ?? ''));
+                    $fullName = trim($employees->given_name . ' ' . ($employees->middle_name ?? '') . ' ' . ($employees->last_name ?? ''));
                     $letterDate = !empty($employees->company_doj) ? \Auth::user()->dateFormat($employees->company_doj) : date('d/m/Y');
                 @endphp
 

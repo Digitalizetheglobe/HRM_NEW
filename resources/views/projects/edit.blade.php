@@ -84,7 +84,7 @@
                 <select class="form-control select2 shadow-sm" name="project_lead" id="project_lead" data-placeholder="{{ __('Select Project Lead') }}">
                     <option value="">{{ __('Select Project Lead') }}</option>
                     @foreach($teamLeaders as $leader)
-                        <option value="{{ $leader->id }}" {{ $project->project_lead == $leader->id ? 'selected' : '' }}>{{ $leader->name }} {{ $leader->last_name }}</option>
+                        <option value="{{ $leader->id }}" {{ $project->project_lead == $leader->id ? 'selected' : '' }}>{{ $leader->name }}</option>
                     @endforeach
                 </select>
             </div>

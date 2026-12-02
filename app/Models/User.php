@@ -2646,6 +2646,31 @@ class User extends Authenticatable
     {
         return $this->hasOne('App\Models\Employee', 'user_id', 'id');
     }
+
+    /**
+     * Employee accounts show first name and last name, even when the user record only stored the first name.
+     */
+    public function getNameAttribute($value)
+    {
+        $name = trim((string) $value);
+        if (($this->attributes['type'] ?? '') !== 'employee' || !$this->id) {
+            return $name;
+        }
+
+        if (!isset($this->employeeLastNameCache)) {
+            $employee = $this->relationLoaded('employee')
+                ? $this->getRelation('employee')
+                : Employee::where('user_id', $this->id)->first(['user_id', 'name', 'last_name']);
+            $this->employeeLastNameCache = trim((string) ($employee?->getAttributes()['last_name'] ?? ''));
+        }
+
+        $last = $this->employeeLastNameCache;
+        if ($last === '' || preg_match('/\b' . preg_quote($last, '/') . '\b/iu', $name)) {
+            return $name;
+        }
+
+        return trim($name . ' ' . $last);
+    }
     public static function userDefaultData()
     {
 

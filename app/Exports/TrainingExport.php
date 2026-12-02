@@ -31,12 +31,12 @@ class TrainingExport implements FromCollection, WithHeadings
             }
             $data[$k]["training_type"]     = TrainingType::where('id', $training->training_type)->pluck('name')->first();
             $data[$k]["trainer"]     = Trainer::where('id', $training->trainer)->pluck('firstname')->first();
-            $data[$k]["employee"]     = Employee::where('id', $training->employee)->pluck('name')->first();
+            $data[$k]["employee"]     = optional(Employee::find($training->employee))->name;
             $data[$k]["status"]=Training::status($training->status);
             $data[$k]["created_by"]=Employee::login_user($training->created_by);
 
 
-            $data[$k]["performance"]     = Employee::where('id', $training->employee)->pluck('name')->first();
+            $data[$k]["performance"]     = optional(Employee::find($training->employee))->name;
             $performance     = $training->performance;
             if ($performance == 0) {
                 $data[$k]["performance"] = 'Not Concluded';

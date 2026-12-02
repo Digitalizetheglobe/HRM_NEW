@@ -64,7 +64,7 @@ class ProjectReportController extends Controller
             ->notTerminated()
             ->whereHas('user', function($q) {
                 $q->where('type', 'employee');
-            })->pluck('name', 'id');
+            })->get()->pluck('name', 'id');
 
         $activeEmployees = Employee::where('created_by', Auth::user()->creatorId())
             ->where('is_active', 1)
@@ -75,6 +75,7 @@ class ProjectReportController extends Controller
                     ->where('is_disable', 1);
             })
             ->orderBy('name')
+            ->get()
             ->pluck('name', 'id');
 
         $totalWorkingHours = 0;

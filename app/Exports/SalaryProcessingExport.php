@@ -168,7 +168,7 @@ class SalaryProcessingExport implements FromCollection, WithHeadings, WithStyles
 
             $result[] = [
                 'employee_code' => \Auth::user()->employeeIdFormat($employee->employee_id),
-                'employee_name' => trim(($employee->name ?? '') . ' ' . ($employee->last_name ?? '')),
+                'employee_name' => $employee->name,
                 'monthly_days' => number_format($monthlyDays, 2),
                 'payable_days' => number_format($payableDays, 2),
                 'total_leave' => number_format($totalLeave, 2),

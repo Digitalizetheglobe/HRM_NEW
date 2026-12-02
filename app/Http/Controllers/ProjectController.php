@@ -788,10 +788,6 @@ class ProjectController extends Controller
                 })
                 ->orderBy('name')
                 ->get(['id', 'name', 'last_name', 'department_id'])
-                ->map(function ($employee) {
-                    $employee->name = $employee->full_name;
-                    return $employee;
-                })
                 ->groupBy('department_id');
 
             $response = [];

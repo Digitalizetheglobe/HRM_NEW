@@ -43,7 +43,7 @@ class Project extends Model
             ->toArray();
             
         return Employee::with('user')->whereIn('id', $employeeIds)->get()->mapWithKeys(function($emp) {
-            $fullName = $emp->user ? $emp->user->name : trim("{$emp->name} {$emp->middle_name} {$emp->last_name}");
+            $fullName = $emp->user ? $emp->user->name : trim("{$emp->given_name} {$emp->middle_name} {$emp->last_name}");
             return [$emp->id => $fullName ?: $emp->name];
         })->toArray();
     }

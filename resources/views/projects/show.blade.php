@@ -228,7 +228,7 @@
             @if($project->project_lead)
                 @php $lead = \App\Models\Employee::find($project->project_lead); @endphp
                 @if($lead)
-                &nbsp;·&nbsp; <i class="ti ti-user-check"></i> {{ __('Lead') }}: {{ $lead->name }} {{ $lead->last_name }}
+                &nbsp;·&nbsp; <i class="ti ti-user-check"></i> {{ __('Lead') }}: {{ $lead->name }}
                 @endif
             @endif
         </div>

@@ -34,13 +34,7 @@
                                 @foreach ($employeeLeaveDetails as $employeeDetail)
                                     <tr>
                                         <td class="text-start">
-                                            {{ $employeeDetail['employee']->name }} 
-                                            @if(!empty($employeeDetail['employee']->middle_name))
-                                                {{ $employeeDetail['employee']->middle_name }}
-                                            @endif
-                                            @if(!empty($employeeDetail['employee']->last_name))
-                                                {{ $employeeDetail['employee']->last_name }}
-                                            @endif
+                                            {{ trim($employeeDetail['employee']->given_name . ' ' . ($employeeDetail['employee']->middle_name ?? '') . ' ' . ($employeeDetail['employee']->last_name ?? '')) }}
                                         </td>
                                         <td class="text-start">{{ $employeeDetail['employee']->employee_id ?? 'N/A' }}</td>
                                         <td class="text-start">

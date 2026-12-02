@@ -266,7 +266,7 @@
                                                 @if($leave->status == 'Approved')
                                                 <tr data-leave-type="@if(!empty($leave->leave_type_id) && $leave->leaveType) {{ $leave->leaveType->title }} @else {{ __('N/A') }} @endif" data-month="{{ date('m', strtotime($leave->start_date)) }}" data-year="{{ date('Y', strtotime($leave->start_date)) }}" data-end-month="{{ date('m', strtotime($leave->end_date)) }}" data-end-year="{{ date('Y', strtotime($leave->end_date)) }}">
                                                     @if (\Auth::user()->type != 'employee')
-                                                        <td class="text-start">{{ !empty($leave->employee_id) && $leave->employees ? trim($leave->employees->name . ' ' . $leave->employees->middle_name . ' ' . $leave->employees->last_name) : '' }}
+                                                        <td class="text-start">{{ !empty($leave->employee_id) && $leave->employees ? trim($leave->employees->given_name . ' ' . $leave->employees->middle_name . ' ' . $leave->employees->last_name) : '' }}
                                                         </td>
                                                     @endif
                                                     <td class="text-start">
@@ -460,7 +460,7 @@
                                                 @if($leave->status == 'Pending')
                                                 <tr data-leave-type="@if(!empty($leave->leave_type_id) && $leave->leaveType) {{ $leave->leaveType->title }} @else {{ __('N/A') }} @endif" data-month="{{ date('m', strtotime($leave->start_date)) }}" data-year="{{ date('Y', strtotime($leave->start_date)) }}" data-end-month="{{ date('m', strtotime($leave->end_date)) }}" data-end-year="{{ date('Y', strtotime($leave->end_date)) }}">
                                                     @if (\Auth::user()->type != 'employee')
-                                                        <td class="text-start">{{ !empty($leave->employee_id) && $leave->employees ? trim($leave->employees->name . ' ' . $leave->employees->middle_name . ' ' . $leave->employees->last_name) : '' }}
+                                                        <td class="text-start">{{ !empty($leave->employee_id) && $leave->employees ? trim($leave->employees->given_name . ' ' . $leave->employees->middle_name . ' ' . $leave->employees->last_name) : '' }}
                                                         </td>
                                                     @endif
                                                     <td class="text-start">

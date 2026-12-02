@@ -635,8 +635,7 @@ class AttendanceRegularisationController extends Controller
                 ->limit(100)
                 ->get()
                 ->map(function($employee) {
-                    $fullName = trim(($employee->name ?? '') . ' ' . ($employee->last_name ?? ''));
-                    $displayName = $fullName ?: ($employee->name ?? 'N/A');
+                    $displayName = $employee->name ?: 'N/A';
                     return [
                         'id' => $employee->id,
                         'text' => $displayName . ' (' . ($employee->employee_id ?? 'N/A') . ')',

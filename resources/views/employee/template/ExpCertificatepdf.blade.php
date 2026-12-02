@@ -31,9 +31,9 @@
                             </div>
                             
                             <p><strong>To:</strong><br>
-                            {{ trim($employees->name . ' ' . $employees->middle_name . ' ' . $employees->last_name) }}</p>
+                            {{ trim($employees->given_name . ' ' . $employees->middle_name . ' ' . $employees->last_name) }}</p>
                             
-                            <p>This is to certify that Mr./Ms. {{ trim($employees->name . ' ' . $employees->last_name) }} was employed with Digitalize The Globe from <strong>{{ !empty($employees->company_doj) ? \Auth::user()->dateFormat($employees->company_doj) : '24th December 2024' }}</strong> to <strong>{{ !empty($employees->termination_date) ? \Auth::user()->dateFormat($employees->termination_date) : '31st january 2026' }}</strong> as <strong>{{ $employees->designation->name ?? 'Graphic Designer' }}</strong>.</p>
+                            <p>This is to certify that Mr./Ms. {{ trim($employees->given_name . ' ' . $employees->last_name) }} was employed with Digitalize The Globe from <strong>{{ !empty($employees->company_doj) ? \Auth::user()->dateFormat($employees->company_doj) : '24th December 2024' }}</strong> to <strong>{{ !empty($employees->termination_date) ? \Auth::user()->dateFormat($employees->termination_date) : '31st january 2026' }}</strong> as <strong>{{ $employees->designation->name ?? 'Graphic Designer' }}</strong>.</p>
                             
                             <p>In their role within our digital marketing department, their primary responsibilities included:</p>
                             
@@ -43,7 +43,7 @@
                                 Ensuring design tasks were completed according to client briefs.
                             </p>
                             
-                            <p>During their tenure, <strong>{{ trim($employees->name . ' ' . $employees->middle_name . ' ' . $employees->last_name) }}</strong> fulfilled their assigned duties and followed company protocols. This letter is issued at their request upon the conclusion of their employment.</p>
+                            <p>During their tenure, <strong>{{ trim($employees->given_name . ' ' . $employees->middle_name . ' ' . $employees->last_name) }}</strong> fulfilled their assigned duties and followed company protocols. This letter is issued at their request upon the conclusion of their employment.</p>
                             
                             <p>We wish them the best in their future professional pursuits.</p>
                             

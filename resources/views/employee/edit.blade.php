@@ -119,7 +119,7 @@
                                 <div class="row">
                                     <div class="form-group col-md-4">
                                         {!! Form::label('name', __('First Name'), ['class' => 'form-label']) !!}<span class="text-danger pl-1">*</span>
-                                        {!! Form::text('name', old('name', $employee->name ?? ''), [
+                                        {!! Form::text('name', old('name', $employee->givenName()), [
                                             'class' => 'form-control',
                                             'required' => 'required',
                                             'placeholder' => 'Enter first name',

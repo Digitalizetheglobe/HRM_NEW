@@ -209,7 +209,7 @@ class PaySlipController extends Controller
                     // Automatically send payslip email to employee with PDF attachment
                     if (!empty($employee->email)) {
                         try {
-                            $payslipEmployee->name = trim(($employee->name ?? '') . ' ' . ($employee->last_name ?? ''));
+                            $payslipEmployee->name = $employee->name;
                             $payslipEmployee->email = $employee->email;
                             
                             $setings = Utility::settings();
@@ -1416,7 +1416,7 @@ class PaySlipController extends Controller
             $tmp = [];
             $tmp[] = $employee->id;
             $tmp[] = \Auth::user()->employeeIdFormat($employee->employee_id);
-            $tmp[] = trim(($employee->name ?? '') . ' ' . ($employee->last_name ?? ''));
+            $tmp[] = $employee->name;
             $tmp[] = round($monthlyDays, 2);
             $tmp[] = round($payableDays, 2);
             $tmp[] = round($totalLeave, 2);

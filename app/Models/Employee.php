@@ -344,15 +344,45 @@ class Employee extends Model
 }
 
     /**
-     * Get the employee's full name (name + last_name)
+     * First name stored in the name column, without the last name.
+     */
+    public function givenName()
+    {
+        return trim((string) ($this->attributes['name'] ?? ''));
+    }
+
+    public function getGivenNameAttribute()
+    {
+        return $this->givenName();
+    }
+
+    /**
+     * Show first name and last name together so people with the same first name can be told apart.
+     */
+    public function getNameAttribute($value)
+    {
+        $first = trim((string) $value);
+        $last = trim((string) ($this->attributes['last_name'] ?? ''));
+
+        if ($first === '') {
+            return $last;
+        }
+        if ($last === '' || preg_match('/\b' . preg_quote($last, '/') . '\b/iu', $first)) {
+            return $first;
+        }
+
+        return trim($first . ' ' . $last);
+    }
+
+    /**
+     * Get the employee's full name (first name + last name)
      *
      * @return string
      */
     public function getFullNameAttribute()
     {
-        $name = trim($this->name ?? '');
-        $lastName = trim($this->last_name ?? '');
-        return trim($name . ' ' . $lastName) ?: ($name ?: '-');
+        $name = $this->name;
+        return $name !== '' ? $name : '-';
     }
     public function getUsedLeaves($leaveTypeId)
     {
