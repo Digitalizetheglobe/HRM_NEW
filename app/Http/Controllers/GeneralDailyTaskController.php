@@ -3,7 +3,9 @@
 namespace App\Http\Controllers;
 
 use App\Models\AttendanceEmployee;
+use App\Models\Employee;
 use App\Models\GeneralDailyTask;
+use App\Models\ProjectDailyUpdate;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -16,7 +18,7 @@ class GeneralDailyTaskController extends Controller
             'work_date' => 'required|date',
         ]);
 
-        $employeeId = Auth::user()->employee->id ?? 0;
+        $employeeId = $this->resolveReportEmployeeId($request);
         if (!$employeeId) {
             return response()->json(['found' => false]);
         }
@@ -55,22 +57,33 @@ class GeneralDailyTaskController extends Controller
             $clockOutTs += 86400;
         }
         $totalMinutes = (int) (max($clockOutTs - $clockInTs, 0) / 60);
+        $loggedMinutes = $this->loggedMinutesForDate($employeeId, $request->work_date);
+        $remainingMinutes = max($totalMinutes - $loggedMinutes, 0);
         $hours = intdiv($totalMinutes, 60);
         $minutes = $totalMinutes % 60;
 
         return response()->json([
-            'found'         => true,
-            'punched_out'   => true,
-            'clock_in'      => $clockInFormatted,
-            'clock_out'     => Carbon::parse($att->clock_out)->format('h:i A'),
-            'hours'         => min($hours, 16),
-            'minutes'       => $minutes,
-            'total_minutes' => $totalMinutes,
+            'found'              => true,
+            'punched_out'        => true,
+            'clock_in'           => $clockInFormatted,
+            'clock_out'          => Carbon::parse($att->clock_out)->format('h:i A'),
+            'hours'              => min($hours, 16),
+            'minutes'            => $minutes,
+            'total_minutes'      => $totalMinutes,
+            'logged_minutes'     => $loggedMinutes,
+            'remaining_minutes'  => $remainingMinutes,
         ]);
     }
     public function store(Request $request)
     {
-        $employeeId = Auth::user()->employee->id ?? Auth::id();
+        $employeeId = $this->resolveReportEmployeeId($request);
+        if (!$employeeId) {
+            $msg = __('Select an employee.');
+            if ($request->ajax() || $request->wantsJson()) {
+                return response()->json(['message' => $msg], 422);
+            }
+            return redirect()->back()->withInput()->with('error', $msg);
+        }
 
         if ($request->has('tasks') && is_array($request->tasks)) {
             $request->validate([
@@ -101,6 +114,16 @@ class GeneralDailyTaskController extends Controller
                 return redirect()->back()->withInput()->with('error', $msg);
             }
             $totalDayMinutes = $attendanceMinutes;
+            if ($this->canFileForAnotherEmployee()) {
+                $totalDayMinutes = $attendanceMinutes - $this->loggedMinutesForDate($employeeId, $request->work_date);
+                if ($totalDayMinutes <= 0) {
+                    $msg = __('The daily report for this employee and date is already complete.');
+                    if ($request->ajax() || $request->wantsJson()) {
+                        return response()->json(['message' => $msg], 422);
+                    }
+                    return redirect()->back()->withInput()->with('error', $msg);
+                }
+            }
             $tasksTotalMinutes = 0;
             foreach ($request->tasks as $idx => $t) {
                 $m = ((int) $t['hours'] * 60) + (int) $t['minutes'];
@@ -222,5 +245,39 @@ class GeneralDailyTaskController extends Controller
         }
 
         return (int) (max($clockOutTs - $clockInTs, 0) / 60);
+    }
+
+    private function canFileForAnotherEmployee()
+    {
+        $user = Auth::user();
+
+        return $user->type === 'company' || $user->isTester();
+    }
+
+    private function resolveReportEmployeeId(Request $request)
+    {
+        $user = Auth::user();
+
+        if ($this->canFileForAnotherEmployee() && $request->filled('employee_id')) {
+            $employee = Employee::where('id', $request->employee_id)
+                ->where('created_by', $user->creatorId())
+                ->first();
+
+            return $employee ? $employee->id : null;
+        }
+
+        return $user->employee->id ?? null;
+    }
+
+    private function loggedMinutesForDate($employeeId, $workDate)
+    {
+        $general = (float) GeneralDailyTask::where('employee_id', $employeeId)
+            ->where('work_date', $workDate)
+            ->sum('duration');
+        $project = (float) ProjectDailyUpdate::where('employee_id', $employeeId)
+            ->where('work_date', $workDate)
+            ->sum('hours_worked');
+
+        return (int) round(($general + $project) * 60);
     }
 }

@@ -66,6 +66,17 @@ class ProjectReportController extends Controller
                 $q->where('type', 'employee');
             })->pluck('name', 'id');
 
+        $activeEmployees = Employee::where('created_by', Auth::user()->creatorId())
+            ->where('is_active', 1)
+            ->notTerminated()
+            ->whereHas('user', function($q) {
+                $q->where('type', 'employee')
+                    ->where('is_active', 1)
+                    ->where('is_disable', 1);
+            })
+            ->orderBy('name')
+            ->pluck('name', 'id');
+
         $totalWorkingHours = 0;
         $totalAvailableHours = 0;
         $remainingHours = 0;
@@ -158,7 +169,7 @@ class ProjectReportController extends Controller
 
         return view('reports.employee_daily_reports', compact(
             'updates', 'generalTasks', 'groupedUpdates', 'groupedTasks', 'groupedReports',
-            'allEmployees', 'startDate', 'endDate',
+            'allEmployees', 'activeEmployees', 'startDate', 'endDate',
             'totalAvailableHours', 'totalWorkingHours', 'remainingHours'
         ));
     }

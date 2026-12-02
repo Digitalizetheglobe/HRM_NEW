@@ -39,6 +39,66 @@
     .hrm-section-hdr  { padding:18px 24px; border-bottom:1px solid #f1f5f9; display:flex; align-items:center; justify-content:space-between; background:#fafbfd; }
     .hrm-section-hdr h5 { font-size:.95rem; font-weight:700; color:#1e293b; margin:0; display:flex; align-items:center; gap:8px; }
     .hrm-section-hdr h5 i { color:#001a3b; }
+    .hrm-add-report-btn {
+        height: 38px !important;
+        width: auto !important;
+        min-width: 0 !important;
+        padding: 0 16px !important;
+        border-radius: 10px !important;
+        display: inline-flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+        gap: 6px !important;
+        font-size: 13px !important;
+        font-weight: 700 !important;
+        line-height: 1 !important;
+        white-space: nowrap !important;
+        color: #fff !important;
+        background: #2563eb !important;
+        border: none !important;
+    }
+    .hrm-add-report-btn i {
+        font-size: 16px !important;
+        margin: 0 !important;
+        color: #fff !important;
+    }
+    #companyAddReportModal .choices__inner,
+    #companyAddReportModal .choices__input,
+    #companyAddReportModal .choices__list--dropdown .choices__item {
+        color: #0f172a !important;
+        background: #fff !important;
+    }
+    #companyAddReportModal .choices__list--dropdown { z-index: 20; }
+    .hrm-modal .modal-content { border: none; border-radius: 16px; box-shadow: 0 20px 60px rgba(0,0,0,0.15); overflow: visible; }
+    .hrm-modal .modal-header { background: linear-gradient(135deg, #001a3b, #1e3a8a); padding: 20px 24px; border: none; }
+    .hrm-modal .modal-title { color: #fff; font-weight: 700; font-size: 1rem; }
+    .hrm-modal .btn-close { filter: brightness(0) invert(1); }
+    .hrm-modal .modal-body { padding: 24px; overflow: visible; background: #fff; }
+    .hrm-modal .modal-footer { padding: 16px 24px; background: #fafbfd; border-top: 1px solid #f1f5f9; }
+    .hrm-modal-label { font-size: 0.8rem; font-weight: 700; color: #374151; text-transform: uppercase; letter-spacing: 0.04em; margin-bottom: 6px; display: flex; align-items: center; gap: 6px; }
+    .hrm-modal-label i { color: #001a3b; }
+    .hrm-modal-input, .hrm-modal-textarea { width: 100%; border: 2px solid #e8edf5; border-radius: 10px; padding: 9px 13px; font-size: 0.85rem; color: #1e293b; background: #fafbfd; outline: none; }
+    .hrm-modal-textarea { resize: vertical; min-height: 70px; }
+    .hrm-modal-btn-cancel { background: #f1f5f9; color: #374151; border: none; border-radius: 10px; padding: 9px 20px; font-size: 0.84rem; font-weight: 600; cursor: pointer; }
+    .hrm-modal-btn-submit { background: linear-gradient(135deg, #001a3b, #1e3a8a); color: #fff; border: none; border-radius: 10px; padding: 9px 22px; font-size: 0.84rem; font-weight: 700; display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+    .hrm-modal-btn-submit:disabled { opacity: .55; cursor: not-allowed; }
+    #companyAddReportModal .report-plus-btn,
+    #companyAddReportModal .report-remove-btn {
+        width: 32px !important;
+        height: 32px !important;
+        min-width: 32px !important;
+        padding: 0 !important;
+        border: none !important;
+        border-radius: 8px !important;
+        display: inline-flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+        color: #fff !important;
+    }
+    #companyAddReportModal .report-plus-btn { background: #1d4ed8 !important; }
+    #companyAddReportModal .report-remove-btn { width: 28px !important; height: 28px !important; min-width: 28px !important; background: #ef4444 !important; }
+    #companyAddReportModal .report-plus-btn i,
+    #companyAddReportModal .report-remove-btn i { color: #fff !important; font-size: 16px !important; margin: 0 !important; }
 
     /* ── Table ────────────────────────────── */
     .hrm-table { width:100%; border-collapse:collapse; }
@@ -375,9 +435,14 @@
     <div class="hrm-section-card mt-3">
         <div class="hrm-section-hdr">
             <h5><i class="ti ti-report"></i> {{ __('Employee Daily Reports') }}</h5>
-            <span style="background:#f1f5f9;color:#475569;border-radius:8px;padding:4px 12px;font-size:.75rem;font-weight:700;">
-                {{ $groupedReports->count() }} {{ __('days') }}
-            </span>
+            <div class="d-flex align-items-center gap-2">
+                <button type="button" class="hrm-add-report-btn" data-bs-toggle="modal" data-bs-target="#companyAddReportModal">
+                    <i class="ti ti-plus"></i> {{ __('Add Daily Report') }}
+                </button>
+                <span style="background:#f1f5f9;color:#475569;border-radius:8px;padding:4px 12px;font-size:.75rem;font-weight:700;">
+                    {{ $groupedReports->count() }} {{ __('days') }}
+                </span>
+            </div>
         </div>
         <div style="overflow-x:auto;">
             <table class="hrm-table" id="pc-dt-simple">
@@ -928,6 +993,59 @@
 
 </div>
 
+@if($isCompanyOrTester)
+<div class="modal fade hrm-modal" id="companyAddReportModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title"><i class="ti ti-plus me-2"></i>{{ __('Add Daily Task') }}</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form id="companyReportForm">
+                @csrf
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="hrm-modal-label"><i class="ti ti-user"></i> {{ __('Employee') }}</label>
+                        <select name="employee_id" id="companyReportEmployee" class="hrm-modal-input" required>
+                            <option value="">{{ __('Select Employee') }}</option>
+                            @foreach($activeEmployees as $empId => $empName)
+                                <option value="{{ $empId }}">{{ $empName }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="hrm-modal-label"><i class="ti ti-calendar"></i> {{ __('Work Date') }}</label>
+                        <input type="date" name="work_date" id="companyReportDate" class="hrm-modal-input" style="cursor:pointer;" required max="{{ date('Y-m-d') }}" value="{{ request('end_date', date('Y-m-d')) }}" onclick="this.showPicker()">
+                    </div>
+                    <div class="mb-3 p-3 rounded-3" style="background:#f8fafc; border:1px solid #e2e8f0;">
+                        <label class="hrm-modal-label"><i class="ti ti-clock"></i> {{ __('Total Day Time Duration') }}</label>
+                        <div id="companyReportDuration" class="hrm-modal-input" style="background:#eef2f7; color:#334155; cursor:default;">0 Hours 0 Minutes</div>
+                        <small id="companyReportHint" class="d-block mt-2 text-muted fw-semibold" style="font-size:0.78rem;"></small>
+                        <input type="hidden" name="total_day_minutes" id="companyReportMinutes" value="0">
+                    </div>
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <label class="hrm-modal-label mb-0"><i class="ti ti-list-check"></i> {{ __('Tasks') }}</label>
+                        <button type="button" id="companyAddTaskRow" class="report-plus-btn" title="{{ __('Add Task') }}">
+                            <i class="ti ti-plus"></i>
+                        </button>
+                    </div>
+                    <div id="companyReportTasks" class="d-flex flex-column gap-3 mb-3"></div>
+                    <div id="companyReportMatch" class="p-2 px-3 rounded-3 small fw-semibold d-flex justify-content-between align-items-center flex-wrap gap-2" style="background:#fef3c7; color:#92400e; border:1px solid #fde68a;">
+                        <span id="companyReportSummary">Day Time: 0h 0m | Tasks Total: 0h 0m</span>
+                        <span id="companyReportStatus">Remaining: 0h 0m</span>
+                    </div>
+                    <div id="companyReportError" class="text-danger small mt-2" style="display:none;"></div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="hrm-modal-btn-cancel" data-bs-dismiss="modal">{{ __('Close') }}</button>
+                    <button type="submit" id="companyReportSave" class="hrm-modal-btn-submit" disabled><i class="ti ti-send"></i> {{ __('Submit Task') }}</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+@endif
+
 @push('script-page')
 <script>
     function switchTab(evt, tabId) {
@@ -953,6 +1071,191 @@
             if (form) form.submit();
         }
     }
+
+    (function () {
+        const form = document.getElementById('companyReportForm');
+        if (!form) return;
+
+        const employeeSelect = document.getElementById('companyReportEmployee');
+        if (window.Choices && employeeSelect && !employeeSelect.dataset.choicesReady) {
+            new Choices(employeeSelect, {
+                searchEnabled: true,
+                searchPlaceholderValue: 'Search employee',
+                itemSelectText: '',
+                shouldSort: false,
+                position: 'bottom'
+            });
+            employeeSelect.dataset.choicesReady = '1';
+        }
+
+        const tasksWrap = document.getElementById('companyReportTasks');
+        const minutesInput = document.getElementById('companyReportMinutes');
+        const durationEl = document.getElementById('companyReportDuration');
+        const hintEl = document.getElementById('companyReportHint');
+        const summaryEl = document.getElementById('companyReportSummary');
+        const statusEl = document.getElementById('companyReportStatus');
+        const matchEl = document.getElementById('companyReportMatch');
+        const errorEl = document.getElementById('companyReportError');
+        const saveBtn = document.getElementById('companyReportSave');
+        let rowIndex = 0;
+
+        function hourOptions() {
+            let html = '';
+            for (let h = 0; h <= 16; h++) html += '<option value="' + h + '">' + h + 'h</option>';
+            return html;
+        }
+        function minuteOptions() {
+            let html = '';
+            for (let m = 0; m < 60; m++) html += '<option value="' + m + '">' + m + 'm</option>';
+            return html;
+        }
+        function formatMins(mins) {
+            mins = Math.max(0, parseInt(mins, 10) || 0);
+            return Math.floor(mins / 60) + 'h ' + (mins % 60) + 'm';
+        }
+        function formatLong(mins) {
+            mins = Math.max(0, parseInt(mins, 10) || 0);
+            const hours = Math.floor(mins / 60);
+            const minutes = mins % 60;
+            return hours + (hours === 1 ? ' Hour ' : ' Hours ') + minutes + (minutes === 1 ? ' Minute' : ' Minutes');
+        }
+        function addTaskRow() {
+            const idx = rowIndex++;
+            const removeBtn = tasksWrap.children.length
+                ? '<button type="button" class="report-remove-btn company-remove-task" title="Remove"><i class="ti ti-trash"></i></button>'
+                : '';
+            const row = document.createElement('div');
+            row.className = 'company-task-item p-3 rounded-3';
+            row.style.border = '1px solid #e2e8f0';
+            row.style.background = '#fff';
+            row.innerHTML =
+                '<div class="d-flex justify-content-between align-items-center mb-2">' +
+                    '<span class="fw-bold small text-primary task-row-badge">Task</span>' + removeBtn +
+                '</div>' +
+                '<div class="row g-2 mb-2">' +
+                    '<div class="col-md-6"><label class="hrm-modal-label"><i class="ti ti-heading"></i> Task Title</label><input type="text" name="tasks[' + idx + '][task_title]" class="hrm-modal-input" required placeholder="e.g. Code refactoring, Server Setup"></div>' +
+                    '<div class="col-md-3 col-6"><label class="hrm-modal-label"><i class="ti ti-clock"></i> Hours</label><select name="tasks[' + idx + '][hours]" class="hrm-modal-input company-task-hours" style="cursor:pointer;">' + hourOptions() + '</select></div>' +
+                    '<div class="col-md-3 col-6"><label class="hrm-modal-label"><i class="ti ti-clock"></i> Minutes</label><select name="tasks[' + idx + '][minutes]" class="hrm-modal-input company-task-minutes" style="cursor:pointer;">' + minuteOptions() + '</select></div>' +
+                '</div>' +
+                '<div><label class="hrm-modal-label"><i class="ti ti-file-text"></i> Task Description (Optional)</label><textarea name="tasks[' + idx + '][task_description]" class="hrm-modal-textarea" rows="2" placeholder="Provide description of the task..."></textarea></div>';
+            tasksWrap.appendChild(row);
+            refreshMatch();
+        }
+        function taskMinutes() {
+            let total = 0;
+            tasksWrap.querySelectorAll('.company-task-item').forEach(function (row, idx) {
+                const badge = row.querySelector('.task-row-badge');
+                if (badge) badge.textContent = 'Task #' + (idx + 1);
+                const h = parseInt(row.querySelector('.company-task-hours').value, 10) || 0;
+                const m = parseInt(row.querySelector('.company-task-minutes').value, 10) || 0;
+                total += (h * 60) + m;
+            });
+            return total;
+        }
+        function refreshMatch() {
+            const target = parseInt(minutesInput.value, 10) || 0;
+            const used = taskMinutes();
+            const left = target - used;
+            summaryEl.textContent = 'Day Time: ' + formatMins(target) + ' | Tasks Total: ' + formatMins(used);
+            if (target > 0 && left === 0) {
+                matchEl.style.background = '#d1fae5';
+                matchEl.style.color = '#065f46';
+                matchEl.style.borderColor = '#a7f3d0';
+                statusEl.textContent = 'Matched!';
+                saveBtn.disabled = false;
+            } else if (left > 0) {
+                matchEl.style.background = '#fef3c7';
+                matchEl.style.color = '#92400e';
+                matchEl.style.borderColor = '#fde68a';
+                statusEl.textContent = 'Remaining: ' + formatMins(left);
+                saveBtn.disabled = true;
+            } else {
+                matchEl.style.background = '#fee2e2';
+                matchEl.style.color = '#991b1b';
+                matchEl.style.borderColor = '#fecaca';
+                statusEl.textContent = target <= 0 ? 'Punch Out is required' : 'Exceeded by: ' + formatMins(Math.abs(left));
+                saveBtn.disabled = true;
+            }
+        }
+        async function loadDuration() {
+            const employeeId = document.getElementById('companyReportEmployee').value;
+            const workDate = document.getElementById('companyReportDate').value;
+            minutesInput.value = '0';
+            durationEl.textContent = '0 Hours 0 Minutes';
+            hintEl.textContent = '';
+            errorEl.style.display = 'none';
+            if (!employeeId || !workDate) {
+                refreshMatch();
+                return;
+            }
+            hintEl.textContent = 'Checking punch time...';
+            try {
+                const url = "{{ route('general-daily-tasks.attendance-duration') }}?employee_id=" + encodeURIComponent(employeeId) + "&work_date=" + encodeURIComponent(workDate);
+                const res = await fetch(url, { headers: { 'Accept': 'application/json' } });
+                const data = await res.json();
+                if (data.found && data.punched_out) {
+                    const remaining = typeof data.remaining_minutes === 'number' ? data.remaining_minutes : data.total_minutes;
+                    minutesInput.value = String(remaining);
+                    durationEl.textContent = formatLong(remaining);
+                    hintEl.textContent = 'Punch In: ' + data.clock_in + ' • Punch Out: ' + data.clock_out + ' (Worked: ' + formatMins(data.total_minutes) + ')';
+                    if ((data.logged_minutes || 0) > 0) {
+                        hintEl.textContent += ' • Already logged: ' + formatMins(data.logged_minutes);
+                    }
+                    hintEl.style.color = remaining > 0 ? '#059669' : '#b45309';
+                    if (remaining <= 0) hintEl.textContent += ' • This date is already complete.';
+                } else if (data.found) {
+                    hintEl.style.color = '#b45309';
+                    hintEl.textContent = 'Punched in at ' + data.clock_in + '. Punch out is required before adding the report.';
+                } else {
+                    hintEl.style.color = '#64748b';
+                    hintEl.textContent = 'No punch record for this employee on this date.';
+                }
+            } catch (e) {
+                hintEl.textContent = 'Could not load punch time.';
+            }
+            refreshMatch();
+        }
+
+        document.getElementById('companyAddTaskRow').addEventListener('click', addTaskRow);
+        tasksWrap.addEventListener('click', function (e) {
+            const btn = e.target.closest('.company-remove-task');
+            if (!btn) return;
+            if (tasksWrap.children.length === 1) return;
+            btn.closest('.company-task-item').remove();
+            refreshMatch();
+        });
+        tasksWrap.addEventListener('change', refreshMatch);
+        document.getElementById('companyReportEmployee').addEventListener('change', loadDuration);
+        document.getElementById('companyReportDate').addEventListener('change', loadDuration);
+        document.getElementById('companyAddReportModal').addEventListener('shown.bs.modal', function () {
+            if (!tasksWrap.children.length) addTaskRow();
+            loadDuration();
+        });
+        form.addEventListener('submit', function (e) {
+            e.preventDefault();
+            errorEl.style.display = 'none';
+            saveBtn.disabled = true;
+            const body = new FormData(form);
+            fetch("{{ route('general-daily-tasks.store') }}", {
+                method: 'POST',
+                headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+                body: body
+            }).then(async function (res) {
+                const data = await res.json().catch(function () { return {}; });
+                if (!res.ok) {
+                    errorEl.textContent = data.message || 'Unable to save the report.';
+                    errorEl.style.display = 'block';
+                    refreshMatch();
+                    return;
+                }
+                window.location.reload();
+            }).catch(function () {
+                errorEl.textContent = 'Unable to save the report.';
+                errorEl.style.display = 'block';
+                refreshMatch();
+            });
+        });
+    })();
 </script>
 @endpush
 @endsection
