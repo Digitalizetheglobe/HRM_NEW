@@ -67,6 +67,8 @@
     .hrm-icon-btn-success:hover { background: #157347; color: #fff; }
     .hrm-icon-btn-danger  { background: #dc3545; color: #fff; }
     .hrm-icon-btn-danger:hover { background: #bb2d3b; color: #fff; }
+    .hrm-wfh-del-btn { width: 32px; height: 32px; border-radius: 8px; border: 1px solid #fecaca; background: #fff; color: #dc2626; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; padding: 0; }
+    .hrm-wfh-del-btn:hover { background: #fee2e2; color: #b91c1c; }
 
     .wfh-mobile-card { padding: 14px 16px; border-bottom: 1px solid #f1f5f9; }
     .wfh-mobile-card:last-child { border-bottom: none; }
@@ -308,8 +310,8 @@
                             </td>
                             @if ($canApprove)
                                 <td class="text-end">
-                                    @if ($wfh->status === 'Pending')
-                                        <div class="d-inline-flex align-items-center gap-2">
+                                    <div class="d-inline-flex align-items-center gap-2">
+                                        @if ($wfh->status === 'Pending')
                                             <button type="button"
                                                     class="hrm-icon-btn hrm-icon-btn-success approve-wfh-btn"
                                                     data-action="{{ route('attendance.wfh.approve', $wfh->id) }}"
@@ -328,19 +330,24 @@
                                                     title="{{ __('Reject') }}">
                                                 <i class="ti ti-x"></i>
                                             </button>
-                                        </div>
-                                    @elseif ($wfh->status === 'Approved')
-                                        <button type="button"
-                                                class="hrm-icon-btn hrm-icon-btn-danger reject-wfh-btn"
-                                                data-action="{{ route('attendance.wfh.reject', $wfh->id) }}"
-                                                data-bs-toggle="modal"
-                                                data-bs-target="#rejectWfhModal"
-                                                title="{{ __('Reject Approved WFH') }}">
-                                            <i class="ti ti-x"></i>
-                                        </button>
-                                    @else
-                                        <span class="text-muted small">{{ __('Rejected') }}</span>
-                                    @endif
+                                        @elseif ($wfh->status === 'Approved')
+                                            <button type="button"
+                                                    class="hrm-icon-btn hrm-icon-btn-danger reject-wfh-btn"
+                                                    data-action="{{ route('attendance.wfh.reject', $wfh->id) }}"
+                                                    data-bs-toggle="modal"
+                                                    data-bs-target="#rejectWfhModal"
+                                                    title="{{ __('Reject Approved WFH') }}">
+                                                <i class="ti ti-x"></i>
+                                            </button>
+                                        @endif
+                                        <form method="POST" action="{{ route('attendance.wfh.destroy', $wfh->id) }}" class="d-inline m-0" onsubmit="return confirm('{{ __('Delete this Work From Home entry?') }}');">
+                                            @csrf
+                                            @method('DELETE')
+                                            <button type="submit" class="hrm-wfh-del-btn" title="{{ __('Delete') }}">
+                                                <i class="ti ti-trash"></i>
+                                            </button>
+                                        </form>
+                                    </div>
                                 </td>
                             @endif
                         </tr>
@@ -435,6 +442,13 @@
                                         <i class="ti ti-x"></i>
                                     </button>
                                 @endif
+                                <form method="POST" action="{{ route('attendance.wfh.destroy', $wfh->id) }}" class="d-inline m-0" onsubmit="return confirm('{{ __('Delete this Work From Home entry?') }}');">
+                                    @csrf
+                                    @method('DELETE')
+                                    <button type="submit" class="hrm-wfh-del-btn" title="{{ __('Delete') }}">
+                                        <i class="ti ti-trash"></i>
+                                    </button>
+                                </form>
                             </div>
                         @endif
                     </div>

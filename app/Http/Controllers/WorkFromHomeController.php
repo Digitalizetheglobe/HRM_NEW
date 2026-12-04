@@ -403,6 +403,26 @@ class WorkFromHomeController extends Controller
         return redirect()->back()->with('success', __(':count WFH entry/entries deleted successfully.', ['count' => $deleted]));
     }
 
+    public function destroy($id)
+    {
+        $this->ensureTableExists();
+
+        $user = Auth::user();
+        if ($user->type === 'employee' || !$this->canApprove()) {
+            return redirect()->back()->with('error', __('Permission denied.'));
+        }
+
+        $deleted = WorkFromHome::where('created_by', $user->creatorId())
+            ->where('id', $id)
+            ->delete();
+
+        if (!$deleted) {
+            return redirect()->back()->with('error', __('Work From Home entry not found.'));
+        }
+
+        return redirect()->back()->with('success', __('Work From Home entry deleted.'));
+    }
+
     private function notifyEmployeeWfhStatus(Employee $employee, WorkFromHome $wfh, string $status, string $dateLabel, string $targetUrl): void
     {
         $empUserId = $employee->user_id;
@@ -462,6 +482,19 @@ class WorkFromHomeController extends Controller
             app(\App\Services\FcmPushService::class)->sendToUsers($userIds, $title, $body, $data);
         } catch (\Throwable $e) {
             \Log::warning('WFH FCM failed: ' . $e->getMessage());
+        }
+
+        try {
+            $users = User::whereIn('id', $userIds)->get();
+            foreach ($users as $notifyUser) {
+                $notifyUser->notify(new \App\Notifications\WfhNotification([
+                    'title'   => $title,
+                    'message' => $body,
+                    'url'     => $data['url'] ?? route('attendance.wfh.index'),
+                ]));
+            }
+        } catch (\Throwable $e) {
+            \Log::warning('WFH bell notification failed: ' . $e->getMessage());
         }
     }
 }
