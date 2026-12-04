@@ -1217,36 +1217,60 @@
     @auth
     <script>
         (function() {
-            if (window.NativeFcmBridge && typeof window.NativeFcmBridge.getFcmToken === 'function') {
-                var fcmToken = window.NativeFcmBridge.getFcmToken();
-                var csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content');
-                if (fcmToken && csrfToken) {
-                    fetch('{{ route('fcm.token.store') }}', {
+            if (!window.NativeFcmBridge || typeof window.NativeFcmBridge.getFcmToken !== 'function') {
+                return;
+            }
+            var csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content');
+            if (!csrfToken) {
+                return;
+            }
+            var sentToken = '';
+            var tries = 0;
+            window.__hrmRegisterFcm = function() {
+                var fcmToken = '';
+                try {
+                    fcmToken = window.NativeFcmBridge.getFcmToken() || '';
+                } catch (e) {
+                    fcmToken = '';
+                }
+                if (!fcmToken) {
+                    if (tries < 20) {
+                        tries++;
+                        setTimeout(window.__hrmRegisterFcm, 1000);
+                    }
+                    return;
+                }
+                if (fcmToken === sentToken) {
+                    return;
+                }
+                sentToken = fcmToken;
+                fetch('{{ route('fcm.token.store') }}', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-CSRF-TOKEN': csrfToken,
+                        'Accept': 'application/json'
+                    },
+                    body: JSON.stringify({ token: fcmToken, device_type: 'android' })
+                }).catch(function() {
+                    sentToken = '';
+                });
+            };
+            document.addEventListener('submit', function(e) {
+                var form = e.target;
+                if (form && form.action && form.action.indexOf('/logout') !== -1 && sentToken) {
+                    fetch('{{ route('fcm.token.destroy') }}', {
                         method: 'POST',
+                        keepalive: true,
                         headers: {
                             'Content-Type': 'application/json',
-                            'X-CSRF-TOKEN': csrfToken,
-                            'Accept': 'application/json'
+                            'X-CSRF-TOKEN': csrfToken
                         },
-                        body: JSON.stringify({ token: fcmToken, device_type: 'android' })
+                        body: JSON.stringify({ token: sentToken })
                     }).catch(function() {});
-
-                    document.addEventListener('submit', function(e) {
-                        var form = e.target;
-                        if (form && form.action && form.action.indexOf('/logout') !== -1) {
-                            fetch('{{ route('fcm.token.destroy') }}', {
-                                method: 'POST',
-                                keepalive: true,
-                                headers: {
-                                    'Content-Type': 'application/json',
-                                    'X-CSRF-TOKEN': csrfToken
-                                },
-                                body: JSON.stringify({ token: fcmToken })
-                            }).catch(function() {});
-                        }
-                    }, true);
                 }
-            }
+            }, true);
+            window.__hrmRegisterFcm();
         })();
     </script>
     @endauth

@@ -77,22 +77,15 @@ class FcmPushService
 
             foreach ($tokens as $token) {
                 try {
-                    // Include both 'notification' (for reliable background/killed delivery across all OEMs)
-                    // and 'data' (for foreground handling + click deep-link URL).
+                    // Data-only so the installed app's HrmFirebaseMessagingService
+                    // shows the alert. A notification payload is dropped on Android
+                    // until the hrm_channel_alerts channel has been created.
                     $payload = [
                         'message' => [
                             'token' => $token,
-                            'notification' => [
-                                'title' => $title,
-                                'body'  => $body,
-                            ],
                             'data'  => $stringData,
                             'android' => [
                                 'priority' => 'high',
-                                'notification' => [
-                                    'channel_id' => 'hrm_channel_alerts',
-                                    'sound'      => 'default',
-                                ],
                             ],
                         ],
                     ];
