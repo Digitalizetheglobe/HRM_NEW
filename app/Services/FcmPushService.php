@@ -77,15 +77,22 @@ class FcmPushService
 
             foreach ($tokens as $token) {
                 try {
-                    // Data-only so the installed app's HrmFirebaseMessagingService
-                    // shows the alert. A notification payload is dropped on Android
-                    // until the hrm_channel_alerts channel has been created.
+                    // DTG-HRM.apk shows this in the tray even when the app is closed.
+                    // Data is kept so a tap can open the right page.
                     $payload = [
                         'message' => [
                             'token' => $token,
+                            'notification' => [
+                                'title' => $title,
+                                'body'  => $body,
+                            ],
                             'data'  => $stringData,
                             'android' => [
                                 'priority' => 'high',
+                                'notification' => [
+                                    'channel_id' => 'hrm_channel_alerts',
+                                    'sound'      => 'default',
+                                ],
                             ],
                         ],
                     ];
