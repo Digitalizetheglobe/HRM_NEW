@@ -7,4 +7,4 @@ su -s /bin/bash hrmdt3410 -c 'cd /home/hrmdtg.digitalizetheglobe.com/public_html
 su -s /bin/bash hrmdt3410 -c 'cd /home/hrmdtg.digitalizetheglobe.com/public_html && /usr/local/lsws/lsphp84/bin/php artisan migrate --force'
 
 3. Only if composer.json / composer.lock changed:
-        su -s /bin/bash hrmdt3410 -c 'cd /home/hrmdtg.digitalizetheglobe.com/public_html && /usr/local/lsws/lsphp84/bin/php /usr/bin/composer install --no-dev --optimize-autoloader'
+su -s /bin/bash hrmdt3410 -c 'cd /home/hrmdtg.digitalizetheglobe.com/public_html && /usr/local/lsws/lsphp84/bin/php /usr/bin/composer install --no-dev --optimize-autoloader'
