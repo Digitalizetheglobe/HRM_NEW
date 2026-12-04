@@ -23,6 +23,8 @@ class GeneralDailyTaskController extends Controller
             return response()->json(['found' => false]);
         }
 
+        AttendanceEmployee::resolvePastSinglePunches();
+
         $att = AttendanceEmployee::where('employee_id', $employeeId)
             ->where('date', $request->work_date)
             ->first();
@@ -227,6 +229,8 @@ class GeneralDailyTaskController extends Controller
 
     private function workedMinutesForDate($employeeId, $workDate)
     {
+        AttendanceEmployee::resolvePastSinglePunches();
+
         $att = AttendanceEmployee::where('employee_id', $employeeId)
             ->where('date', $workDate)
             ->first();

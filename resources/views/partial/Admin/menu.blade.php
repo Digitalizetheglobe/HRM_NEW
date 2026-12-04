@@ -21,11 +21,10 @@
 {{-- <nav class="dash-sidebar light-sidebar {{ isset($cust_theme_bg) && $cust_theme_bg == 'on' ? 'transprent-bg' : '' }}"> --}}
 
 <div class="navbar-wrapper">
-    <div class="m-header main-logo mt-1" style="height:auto !important; padding:16px 18px 12px !important; display:flex; align-items:center; justify-content:center; overflow:hidden;">
+    <div class="m-header main-logo mt-1" style="height:auto !important; max-height:none !important; padding:16px 22px 8px !important; display:flex; align-items:center; justify-content:center;">
         <a href="{{ route('dashboard') }}" class="b-brand" style="display:flex; align-items:center; justify-content:center; width:100%;">
-            <!-- ========   change your logo hear   ============ -->
             <img src="{{ asset('logo.png') }}?v={{ file_exists(public_path('logo.png')) ? filemtime(public_path('logo.png')) : time() }}"
-                alt="{{ config('app.name', 'HRMGo') }}" class="logo logo-lg" style="width:185px !important; max-width:100% !important; height:auto !important; max-height:78px !important; object-fit:contain; display:block;">
+                alt="{{ config('app.name', 'HRMGo') }}" class="logo logo-lg" style="width:100% !important; max-width:196px !important; height:auto !important; max-height:120px !important; object-fit:contain; display:block;">
         </a>
     </div>
     <div class="navbar-content">

@@ -43,6 +43,42 @@ class AttendanceEmployee extends Model
         return $this->hasOne('App\Models\Employee', 'id', 'employee_id');
     }
 
-        
-    
+    /**
+     * Past days with Punch In and no Punch Out are saved as Half Day.
+     * Weekday clock out is punch in plus 5 hours. Saturday is plus 3 hours.
+     */
+    public static function resolvePastSinglePunches()
+    {
+        $pastPunches = static::where('date', '<', \Carbon\Carbon::today()->format('Y-m-d'))
+            ->where(function ($q) {
+                $q->whereNull('clock_out')->orWhere('clock_out', '00:00:00');
+            })
+            ->whereNotNull('clock_in')
+            ->where('clock_in', '!=', '00:00:00')
+            ->get();
+
+        foreach ($pastPunches as $attendance) {
+            $date = $attendance->date;
+            $dayOfWeek = \Carbon\Carbon::parse($date)->dayOfWeek;
+            $hoursToAdd = ($dayOfWeek == \Carbon\Carbon::SATURDAY) ? 3 : 5;
+            $clockOut = \Carbon\Carbon::parse($date . ' ' . $attendance->clock_in)->addHours($hoursToAdd)->format('H:i:s');
+
+            $attendance->clock_out = $clockOut;
+            $attendance->status = self::STATUS_HALF_DAY;
+
+            if (empty($attendance->status_reason)) {
+                $hasWorkUpdate = \App\Models\ProjectDailyUpdate::where('employee_id', $attendance->employee_id)
+                    ->where('work_date', $date)->exists()
+                    || \App\Models\GeneralDailyTask::where('employee_id', $attendance->employee_id)
+                    ->where('work_date', $date)->exists();
+
+                $attendance->status_reason = $hasWorkUpdate
+                    ? 'Missed Punch Out'
+                    : 'Missed Punch Out & No Work Update';
+            }
+
+            $attendance->save();
+        }
+    }
+
 }

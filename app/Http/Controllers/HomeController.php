@@ -55,6 +55,7 @@ class HomeController extends Controller
     {
 
         if (Auth::check()) {
+            \App\Models\AttendanceEmployee::resolvePastSinglePunches();
             $user = Auth::user();
             if ($user->type == 'employee') {
                 $emp = Employee::with(['user', 'designation'])->where('user_id', '=', $user->id)->first();
@@ -866,6 +867,7 @@ class HomeController extends Controller
 
    public function filterDashboardData(Request $request)
 {
+    \App\Models\AttendanceEmployee::resolvePastSinglePunches();
     $filterType = $request->filter_type;
     $customDate = $request->custom_date ?? null;
     

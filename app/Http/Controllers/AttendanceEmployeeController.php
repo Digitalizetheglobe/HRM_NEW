@@ -2144,38 +2144,7 @@ namespace App\Http\Controllers;
          */
         protected function resolvePastSinglePunches()
         {
-            $pastPunches = AttendanceEmployee::where('date', '<', \Carbon\Carbon::today()->format('Y-m-d'))
-                ->where(function($q) {
-                    $q->where('status', AttendanceEmployee::STATUS_SINGLE_PUNCH)
-                      ->orWhere(function($q2) {
-                          $q2->whereNull('clock_out')->orWhere('clock_out', '00:00:00');
-                      });
-                })
-                ->whereNotNull('clock_in')->where('clock_in', '!=', '00:00:00')
-                ->get();
-                
-            foreach ($pastPunches as $attendance) {
-                $date = $attendance->date;
-                $dayOfWeek = \Carbon\Carbon::parse($date)->dayOfWeek;
-                $hoursToAdd = ($dayOfWeek == \Carbon\Carbon::SATURDAY) ? 3 : 5;
-                $clockOut = \Carbon\Carbon::parse($date . ' ' . $attendance->clock_in)->addHours($hoursToAdd)->format('H:i:s');
-                
-                $attendance->clock_out = $clockOut;
-                $attendance->status = AttendanceEmployee::STATUS_HALF_DAY;
-
-                if (empty($attendance->status_reason)) {
-                    $hasWorkUpdate = \App\Models\ProjectDailyUpdate::where('employee_id', $attendance->employee_id)
-                        ->where('work_date', $date)->exists()
-                        || \App\Models\GeneralDailyTask::where('employee_id', $attendance->employee_id)
-                        ->where('work_date', $date)->exists();
-
-                    $attendance->status_reason = $hasWorkUpdate
-                        ? 'Missed Punch Out'
-                        : 'Missed Punch Out & No Work Update';
-                }
-
-                $attendance->save();
-            }
+            AttendanceEmployee::resolvePastSinglePunches();
         }
 
         /**
@@ -2272,6 +2241,7 @@ namespace App\Http\Controllers;
     public function attendanceOverview(\Illuminate\Http\Request $request)
     {
         try {
+            AttendanceEmployee::resolvePastSinglePunches();
             $employeeId = $request->employee_id ?? (\Auth::user()->employee->id ?? 0);
             $filterType = $request->filter_type ?? 'today';
     
@@ -2346,17 +2316,6 @@ namespace App\Http\Controllers;
                         }
                     }
                     
-                    if ((empty($attendance->clock_out) || $attendance->clock_out == '00:00:00') && !empty($attendance->clock_in) && $attendance->clock_in != '00:00:00') {
-                        $recordDate = \Carbon\Carbon::parse($attendance->date)->startOfDay();
-                        if ($recordDate->lt(\Carbon\Carbon::today())) {
-                            $dayOfWeek = $recordDate->format('l');
-                            $hoursToAdd = ($dayOfWeek === 'Saturday') ? 3 : 5;
-                            $autoClockOut = \Carbon\Carbon::parse($attendance->date . ' ' . $attendance->clock_in)->addHours($hoursToAdd)->format('H:i:s');
-                            $attendance->clock_out = $autoClockOut;
-                            $attendance->status = \App\Models\AttendanceEmployee::STATUS_HALF_DAY;
-                        }
-                    }
-
                     if ($attendance->clock_out && $attendance->clock_out != '00:00:00') {
                         $clockOut = \Carbon\Carbon::parse($attendance->date . ' ' . $attendance->clock_out)->format('h:i A');
                     }

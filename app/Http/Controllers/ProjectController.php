@@ -347,6 +347,7 @@ class ProjectController extends Controller
 
         $totalWorkingHours = $updates->sum('hours_worked') + $generalTasks->sum('duration');
 
+        \App\Models\AttendanceEmployee::resolvePastSinglePunches();
         $totalAvailableMinutes = 0;
         if ($employeeId && $startDate && $endDate) {
             $attendances = \App\Models\AttendanceEmployee::where('employee_id', $employeeId)

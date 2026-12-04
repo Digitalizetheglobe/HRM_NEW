@@ -68,28 +68,30 @@
 
 .dash-sidebar .main-logo {
     justify-content: center;
-    min-height: 80px;
-    max-height: 80px;
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
     width: 100%;
-    min-width: 255px;
+    min-width: 0 !important;
+    padding: 16px 22px 8px !important;
 }
 
 .dash-sidebar .m-header {
-    height: 70px;
+    height: auto;
     display: flex;
     align-items: center;
     padding: 15px 20px;
 }
 
-.dash-sidebar .main-logo a img {
+.dash-sidebar .main-logo a img,
+.dash-sidebar .m-header.main-logo img.logo-lg {
     object-fit: contain;
-    width: auto !important;
-    height: auto;
+    width: 100% !important;
+    height: auto !important;
+    max-width: 196px !important;
+    max-height: 120px !important;
     margin: 0 auto;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    vertical-align: middle;
+    display: block;
 }
 
 /* .custom_color_radio_button {
