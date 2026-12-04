@@ -216,24 +216,15 @@ class WorkFromHomeController extends Controller
                     $dateLabel = $request->start_date === $request->end_date
                         ? Carbon::parse($request->start_date)->format('d M Y')
                         : Carbon::parse($request->start_date)->format('d M Y') . ' - ' . Carbon::parse($request->end_date)->format('d M Y');
-                    $targetUrl = route('attendance.wfh.index');
-                    $uniqueUserIds = array_values(array_unique($notifyUserIds));
-
-                    dispatch(function () use ($uniqueUserIds, $dateLabel, $targetUrl) {
-                        try {
-                            app(\App\Services\FcmPushService::class)->sendToUsers(
-                                $uniqueUserIds,
-                                'Work From Home Approved',
-                                "Your WFH for {$dateLabel} has been Approved.",
-                                [
-                                    'type' => 'wfh_approved',
-                                    'url'  => $targetUrl,
-                                ]
-                            );
-                        } catch (\Throwable $e) {
-                            \Log::warning('Bulk WFH FCM failed: ' . $e->getMessage());
-                        }
-                    })->afterResponse();
+                    $this->pushNow(
+                        $notifyUserIds,
+                        'Work From Home Approved',
+                        'Your WFH for ' . $dateLabel . ' has been Approved.',
+                        [
+                            'type' => 'wfh_approved',
+                            'url'  => route('attendance.wfh.index'),
+                        ]
+                    );
                 }
 
                 $msg = __(':count employee(s) assigned Work From Home successfully.', ['count' => $assignedCount]);
@@ -287,49 +278,30 @@ class WorkFromHomeController extends Controller
         $employeeName = $employee->full_name ?: $employee->name;
 
         if ($isEmployee) {
-            $creatorId = $user->creatorId();
-            $companyUserIds = User::where('type', 'company')
-                ->where(function ($q) use ($creatorId) {
-                    $q->where('id', $creatorId)->orWhere('created_by', $creatorId);
-                })
-                ->pluck('id')
-                ->unique()
-                ->values()
-                ->toArray();
+            $this->pushNow(
+                $this->approverUserIds((int) $user->creatorId()),
+                'Work From Home Request',
+                $employeeName . ' requested WFH for ' . $dateLabel . '.',
+                [
+                    'type' => 'wfh_requested',
+                    'url'  => $targetUrl,
+                ]
+            );
 
-            dispatch(function () use ($companyUserIds, $employeeName, $dateLabel, $targetUrl, $employee, $wfh) {
-                try {
-                    if (!empty($companyUserIds)) {
-                        app(\App\Services\FcmPushService::class)->sendToUsers(
-                            $companyUserIds,
-                            'Work From Home Request',
-                            "{$employeeName} requested WFH for {$dateLabel}.",
-                            [
-                                'type' => 'wfh_requested',
-                                'url'  => $targetUrl,
-                            ]
-                        );
-                    }
-                } catch (\Throwable $e) {
-                    \Log::warning('WFH request FCM failed: ' . $e->getMessage());
-                }
-
-                try {
-                    $hrEmail = env('HR_NOTIFICATION_EMAIL', 'hr@digitalizetheglobe.com');
-                    $uArr = [
-                        'leave_email'      => $employee->email ?? '',
-                        'leave_status_name'=> $employeeName,
-                        'leave_status'     => 'WFH Requested',
-                        'leave_reason'     => $wfh->reason,
-                        'leave_start_date' => $wfh->start_date,
-                        'leave_end_date'   => $wfh->end_date,
-                        'total_leave_days' => Carbon::parse($wfh->start_date)->diffInDays(Carbon::parse($wfh->end_date)) + 1,
-                    ];
-                    Utility::sendEmailTemplate('leave_status', [$hrEmail], $uArr);
-                } catch (\Throwable $e) {
-                    \Log::warning('WFH request email failed: ' . $e->getMessage());
-                }
-            })->afterResponse();
+            try {
+                $hrEmail = env('HR_NOTIFICATION_EMAIL', 'hr@digitalizetheglobe.com');
+                Utility::sendEmailTemplate('leave_status', [$hrEmail], [
+                    'leave_email'       => $employee->email ?? '',
+                    'leave_status_name' => $employeeName,
+                    'leave_status'      => 'WFH Requested',
+                    'leave_reason'      => $wfh->reason,
+                    'leave_start_date'  => $wfh->start_date,
+                    'leave_end_date'    => $wfh->end_date,
+                    'total_leave_days'  => Carbon::parse($wfh->start_date)->diffInDays(Carbon::parse($wfh->end_date)) + 1,
+                ]);
+            } catch (\Throwable $e) {
+                \Log::warning('WFH request email failed: ' . $e->getMessage());
+            }
         } else {
             // Company directly assigned Approved WFH -> notify employee
             $this->notifyEmployeeWfhStatus($employee, $wfh, 'Approved', $dateLabel, $targetUrl);
@@ -446,31 +418,51 @@ class WorkFromHomeController extends Controller
             'total_leave_days'  => Carbon::parse($wfh->start_date)->diffInDays(Carbon::parse($wfh->end_date)) + 1,
         ];
 
-        dispatch(function () use ($empUserId, $empEmail, $status, $dateLabel, $targetUrl, $uArr) {
-            try {
-                if ($empUserId) {
-                    app(\App\Services\FcmPushService::class)->sendToUsers(
-                        [$empUserId],
-                        'Work From Home ' . $status,
-                        "Your WFH for {$dateLabel} has been {$status}.",
-                        [
-                            'type' => 'wfh_' . strtolower($status),
-                            'url'  => $targetUrl,
-                        ]
-                    );
-                }
-            } catch (\Throwable $e) {
-                \Log::warning('WFH status FCM failed: ' . $e->getMessage());
-            }
+        if ($empUserId) {
+            $this->pushNow(
+                [$empUserId],
+                'Work From Home ' . $status,
+                'Your WFH for ' . $dateLabel . ' has been ' . $status . '.',
+                [
+                    'type' => 'wfh_' . strtolower($status),
+                    'url'  => $targetUrl,
+                ]
+            );
+        }
 
-            try {
-                if (!empty($empEmail)) {
-                    Utility::sendEmailTemplate('leave_status', [$empEmail], $uArr);
-                }
-            } catch (\Throwable $e) {
-                \Log::warning('WFH status email failed: ' . $e->getMessage());
+        try {
+            if (!empty($empEmail)) {
+                Utility::sendEmailTemplate('leave_status', [$empEmail], $uArr);
             }
-        })->afterResponse();
+        } catch (\Throwable $e) {
+            \Log::warning('WFH status email failed: ' . $e->getMessage());
+        }
+    }
+
+    private function approverUserIds(int $creatorId): array
+    {
+        return User::where(function ($q) use ($creatorId) {
+                $q->where('id', $creatorId)->orWhere('created_by', $creatorId);
+            })
+            ->whereIn('type', ['company', 'hr', 'director', 'Director'])
+            ->pluck('id')
+            ->unique()
+            ->values()
+            ->all();
+    }
+
+    private function pushNow(array $userIds, string $title, string $body, array $data): void
+    {
+        $userIds = array_values(array_unique(array_filter($userIds)));
+        if ($userIds === []) {
+            return;
+        }
+
+        try {
+            app(\App\Services\FcmPushService::class)->sendToUsers($userIds, $title, $body, $data);
+        } catch (\Throwable $e) {
+            \Log::warning('WFH FCM failed: ' . $e->getMessage());
+        }
     }
 }
 
