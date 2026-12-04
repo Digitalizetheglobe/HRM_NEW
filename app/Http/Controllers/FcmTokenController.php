@@ -15,13 +15,21 @@ class FcmTokenController extends Controller
             'device_type' => 'nullable|string|max:50',
         ]);
 
-        FcmToken::updateOrCreate(
-            ['token' => $request->token],
-            [
-                'user_id'     => Auth::id(),
-                'device_type' => $request->input('device_type', 'android'),
-            ]
-        );
+        $user = Auth::user();
+        if ($user && \Illuminate\Support\Facades\Schema::hasColumn('users', 'device_token')) {
+            $user->device_token = $request->token;
+            $user->save();
+        }
+
+        if (\Illuminate\Support\Facades\Schema::hasTable('fcm_tokens')) {
+            FcmToken::updateOrCreate(
+                ['token' => $request->token],
+                [
+                    'user_id'     => Auth::id(),
+                    'device_type' => $request->input('device_type', 'android'),
+                ]
+            );
+        }
 
         return response()->json(['success' => true]);
     }

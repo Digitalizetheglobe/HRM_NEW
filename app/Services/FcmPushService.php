@@ -14,17 +14,30 @@ class FcmPushService
      */
     public function sendToUsers(array $userIds, string $title, string $body, array $data = []): void
     {
-        if (empty($userIds) || !\Illuminate\Support\Facades\Schema::hasTable('fcm_tokens')) {
+        $userIds = array_values(array_unique(array_filter($userIds)));
+        if ($userIds === []) {
             return;
         }
 
-        $tokens = FcmToken::whereIn('user_id', $userIds)
-            ->pluck('token')
-            ->unique()
-            ->values()
-            ->toArray();
+        $tokens = [];
 
-        if (empty($tokens)) {
+        if (\Illuminate\Support\Facades\Schema::hasTable('fcm_tokens')) {
+            $tokens = FcmToken::whereIn('user_id', $userIds)->pluck('token')->all();
+        }
+
+        if (\Illuminate\Support\Facades\Schema::hasColumn('users', 'device_token')) {
+            $savedOnUser = \App\Models\User::whereIn('id', $userIds)
+                ->whereNotNull('device_token')
+                ->where('device_token', '!=', '')
+                ->pluck('device_token')
+                ->all();
+            $tokens = array_merge($tokens, $savedOnUser);
+        }
+
+        $tokens = array_values(array_unique(array_filter($tokens)));
+
+        if ($tokens === []) {
+            Log::warning('FCM skipped: no phone token saved', ['user_ids' => $userIds, 'title' => $title]);
             return;
         }
 

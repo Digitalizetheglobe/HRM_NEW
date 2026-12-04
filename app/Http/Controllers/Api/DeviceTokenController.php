@@ -19,6 +19,16 @@ class DeviceTokenController extends Controller
             $user->device_token = $request->device_token;
             $user->save();
 
+            if (\Illuminate\Support\Facades\Schema::hasTable('fcm_tokens')) {
+                \App\Models\FcmToken::updateOrCreate(
+                    ['token' => $request->device_token],
+                    [
+                        'user_id' => $user->id,
+                        'device_type' => 'android',
+                    ]
+                );
+            }
+
             return response()->json(['success' => true, 'message' => 'Device token saved successfully.']);
         }
 
