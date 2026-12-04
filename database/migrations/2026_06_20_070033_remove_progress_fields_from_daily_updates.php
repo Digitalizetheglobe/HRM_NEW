@@ -13,8 +13,21 @@ return new class extends Migration
      */
     public function up()
     {
-        Schema::table('project_daily_updates', function (Blueprint $table) {
-            $table->dropColumn(['progress_before', 'progress_after']);
+        if (! Schema::hasTable('project_daily_updates')) {
+            return;
+        }
+
+        $columns = array_values(array_filter(
+            ['progress_before', 'progress_after'],
+            fn ($column) => Schema::hasColumn('project_daily_updates', $column)
+        ));
+
+        if ($columns === []) {
+            return;
+        }
+
+        Schema::table('project_daily_updates', function (Blueprint $table) use ($columns) {
+            $table->dropColumn($columns);
         });
     }
 
