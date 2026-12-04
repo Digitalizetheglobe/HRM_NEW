@@ -151,6 +151,7 @@ class BiometricAttendanceController extends Controller
                 $attendance->early_leaving = $earlyLeaving;
                 $attendance->overtime      = $overtime;
                 $attendance->save();
+                $this->notifyCompanyPunch($employee, 'out', $time);
             }
 
             // Find the last clocked out entry for the employee
@@ -220,6 +221,7 @@ class BiometricAttendanceController extends Controller
                 $employeeAttendance->total_rest    = '00:00:00';
                 $employeeAttendance->created_by  = Auth::user()->creatorId();
                 $employeeAttendance->save();
+                $this->notifyCompanyPunch($employee, 'in', $time);
                 return redirect()->back()->with('success', __('Employee successfully Sync.'));
             }
 
@@ -248,6 +250,7 @@ class BiometricAttendanceController extends Controller
                 $employeeAttendance->total_rest    = '00:00:00';
                 $employeeAttendance->created_by  = Auth::user()->creatorId();
                 $employeeAttendance->save();
+                $this->notifyCompanyPunch($employee, 'in', $time);
             }
 
             return redirect()->back()->with('success', __('Employee successfully Sync.'));
@@ -402,6 +405,7 @@ class BiometricAttendanceController extends Controller
                     $employeeAttendance->total_rest    = '00:00:00';
                     $employeeAttendance->created_by  = Auth::user()->creatorId();
                     $employeeAttendance->save();
+                    $this->notifyCompanyPunch($employee, 'in', $time);
                 }
             }
 
@@ -412,6 +416,36 @@ class BiometricAttendanceController extends Controller
             ]);
         } else {
             return redirect()->back()->with('error', __('Permission denied.'));
+        }
+    }
+
+    private function notifyCompanyPunch(Employee $employee, string $kind, string $time): void
+    {
+        try {
+            $companyUserIds = \App\Models\User::where('id', Auth::user()->creatorId())
+                ->where('type', 'company')
+                ->pluck('id')
+                ->toArray();
+
+            if (empty($companyUserIds)) {
+                return;
+            }
+
+            $name = $employee->full_name ?: $employee->name;
+            $label = date('h:i A', strtotime($time));
+            $isOut = $kind === 'out';
+
+            app(\App\Services\FcmPushService::class)->sendToUsers(
+                $companyUserIds,
+                $isOut ? 'Attendance: Punch Out' : 'Attendance: Punch In',
+                $name . ($isOut ? ' punched out at ' : ' punched in at ') . $label,
+                [
+                    'type' => $isOut ? 'attendance_out' : 'attendance_in',
+                    'url' => route('attendanceemployee.index'),
+                ]
+            );
+        } catch (\Throwable $e) {
+            \Log::warning('Biometric attendance FCM failed: ' . $e->getMessage());
         }
     }
 }
