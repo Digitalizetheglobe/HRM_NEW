@@ -1023,3 +1023,48 @@ button[type="submit"].btn-primary:not(.btn-sm):hover {
     box-shadow: 0 4px 12px rgba(2, 132, 199, 0.35) !important;
     transform: translateY(-1px);
 }
+
+/* Project popup stays on screen and the form scrolls inside it */
+#commonModal .modal-dialog {
+    margin: 1rem auto;
+    max-height: calc(100vh - 2rem);
+    display: flex;
+}
+#commonModal .modal-dialog.modal-lg {
+    max-width: 920px;
+    width: calc(100% - 2rem);
+}
+#commonModal .modal-content {
+    max-height: calc(100vh - 2rem);
+    width: 100%;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+}
+#commonModal .modal-header {
+    flex-shrink: 0;
+}
+#commonModal .body {
+    overflow-y: auto;
+    min-height: 0;
+}
+#commonModal .modal-body .row {
+    align-items: flex-start;
+}
+#commonModal .modal-body .form-group,
+#commonModal .modal-body .choices,
+#commonModal .modal-body .select2-container {
+    width: 100% !important;
+    max-width: 100%;
+}
+#commonModal .modal-body .choices__inner,
+#commonModal .modal-body .form-control,
+#commonModal .modal-body .form-select {
+    min-height: 42px;
+}
+#commonModal .modal-body textarea.form-control {
+    min-height: 72px;
+    height: 72px;
+    resize: vertical;
+}
+}

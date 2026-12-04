@@ -113,12 +113,19 @@
     .hrm-table tbody tr { transition: background 0.15s; }
 
     /* Badges */
+    .hrm-type-badges { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+    .hrm-type-badge {
+        display: inline-flex; align-items: center;
+        background: #f1f5f9; color: #475569; border-radius: 6px;
+        padding: 3px 8px; font-size: 0.72rem; font-weight: 600;
+        line-height: 1.3; white-space: nowrap;
+    }
     .hrm-tech-badge {
         display: inline-flex; align-items: center;
         background: linear-gradient(135deg, #dbeafe, #bfdbfe);
         color: #1d4ed8; border-radius: 6px;
         padding: 2px 8px; font-size: 0.72rem; font-weight: 700;
-        margin: 2px 2px 2px 0;
+        margin: 2px 2px 2px 0; white-space: nowrap;
     }
     .hrm-emp-badge {
         display: inline-flex; align-items: center;
@@ -239,9 +246,11 @@
                         </td>
                         <td><div class="hrm-client-name">{{ $project->client_name }}</div></td>
                         <td>
-                            <span style="background:#f1f5f9; color:#475569; border-radius:6px; padding:3px 10px; font-size:0.75rem; font-weight:600;">
-                                {{ $project->project_type }}
-                            </span>
+                            <div class="hrm-type-badges">
+                                @foreach(array_filter(array_map('trim', explode(',', (string) $project->project_type))) as $type)
+                                    <span class="hrm-type-badge">{{ $type }}</span>
+                                @endforeach
+                            </div>
                         </td>
                         <td style="white-space:nowrap; font-size:0.82rem;">
                             @if($project->project_startdate)

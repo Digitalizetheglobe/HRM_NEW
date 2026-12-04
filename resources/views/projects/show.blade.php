@@ -94,7 +94,9 @@
     }
     .hrm-hero-label { font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.1em; opacity: 0.6; margin-bottom: 6px; }
     .hrm-project-hero h2 { font-size: 1.7rem; font-weight: 800; margin: 0 0 6px; position: relative; z-index: 1; color: white; }
-    .hrm-hero-client { font-size: 0.88rem; opacity: 0.75; display: flex; align-items: center; gap: 7px; position: relative; z-index: 1; }
+    .hrm-hero-client { font-size: 0.88rem; opacity: 0.9; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; position: relative; z-index: 1; }
+    .hrm-hero-meta-item { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+    .hrm-hero-type-chip { display: inline-flex; align-items: center; background: rgba(255,255,255,0.16); border-radius: 6px; padding: 3px 9px; font-size: 0.75rem; font-weight: 600; white-space: nowrap; line-height: 1.3; }
     .hrm-hero-meta-row { display: flex; flex-wrap: wrap; gap: 20px; margin-top: 18px; position: relative; z-index: 1; }
     .hrm-hero-meta-chip { background: rgba(255,255,255,0.12); border-radius: 10px; padding: 8px 14px; font-size: 0.78rem; font-weight: 600; display: flex; align-items: center; gap: 6px; backdrop-filter: blur(4px); }
 
@@ -220,15 +222,22 @@
         <div class="hrm-hero-label">{{ __('Project Dashboard') }}</div>
         <h2>{{ $project->project_name }}</h2>
         <div class="hrm-hero-client">
-            <i class="ti ti-building"></i>
-            {{ __('Client') }}: {{ $project->client_name }}
+            <span class="hrm-hero-meta-item">
+                <i class="ti ti-building"></i>
+                {{ __('Client') }}: {{ $project->client_name }}
+            </span>
             @if($project->project_type)
-            &nbsp;·&nbsp; <i class="ti ti-tag"></i> {{ $project->project_type }}
+                @foreach(array_filter(array_map('trim', explode(',', (string) $project->project_type))) as $type)
+                    <span class="hrm-hero-type-chip">{{ $type }}</span>
+                @endforeach
             @endif
             @if($project->project_lead)
                 @php $lead = \App\Models\Employee::find($project->project_lead); @endphp
                 @if($lead)
-                &nbsp;·&nbsp; <i class="ti ti-user-check"></i> {{ __('Lead') }}: {{ $lead->name }}
+                <span class="hrm-hero-meta-item">
+                    <i class="ti ti-user-check"></i>
+                    {{ __('Lead') }}: {{ $lead->name }}
+                </span>
                 @endif
             @endif
         </div>

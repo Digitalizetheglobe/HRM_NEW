@@ -302,7 +302,11 @@ class LeaveController extends Controller
             $leave->total_leave_days = $total_leave_days;
             $leave->leave_reason = $request->leave_reason;
             $leave->remark = $request->remark ?? null;
-            $leave->status = 'Pending';
+            $autoApproved = \Auth::user()->type === 'company';
+            $leave->status = $autoApproved ? 'Approved' : 'Pending';
+            if ($autoApproved) {
+                $leave->company_approved = true;
+            }
             $leave->created_by = \Auth::user()->creatorId();
             
             if ($calc_duration_type === 'half_day' && $request->has('half_day_session')) {
@@ -312,14 +316,55 @@ class LeaveController extends Controller
             
             $leave->save();
 
-            // Prepare data for background notifications so the HTTP response returns immediately
             $employee = Employee::find($leave->employee_id);
+            if ($autoApproved && !$isUnlimited && $employee) {
+                $approvedBalance = EmployeeLeaveBalance::getOrCreateBalance($employee, $actual_leave_type, \Carbon\Carbon::parse($leave->start_date));
+                if ($approvedBalance) {
+                    $approvedBalance->used_days += $total_leave_days;
+                    $approvedBalance->save();
+                }
+            }
+
+            // Prepare data for background notifications so the HTTP response returns immediately
             $leaveTypeName = $actual_leave_type ? $actual_leave_type->title : 'Leave';
             $creatorId = \Auth::user()->creatorId();
             $leaveIndexUrl = route('leave.index');
             $setings = Utility::settings();
+            $employeeUserId = $employee ? $employee->user_id : null;
 
-            dispatch(function () use ($leave, $employee, $leaveTypeName, $creatorId, $leaveIndexUrl, $setings) {
+            dispatch(function () use ($leave, $employee, $leaveTypeName, $creatorId, $leaveIndexUrl, $setings, $autoApproved, $employeeUserId) {
+                if ($autoApproved) {
+                    try {
+                        if ($employeeUserId) {
+                            $leaveTitle = 'Leave Approved';
+                            $leaveMessage = 'Your leave from ' . $leave->start_date . ' to ' . $leave->end_date . ' has been approved.';
+                            app(\App\Services\FcmPushService::class)->sendToUsers(
+                                [$employeeUserId],
+                                $leaveTitle,
+                                $leaveMessage,
+                                [
+                                    'type' => 'leave_status',
+                                    'url'  => $leaveIndexUrl,
+                                ]
+                            );
+                        }
+                        if ($employee && !empty($employee->email)) {
+                            Utility::sendEmailTemplate('leave_status', [$employee->email], [
+                                'leave_email' => $employee->email,
+                                'leave_status_name' => $employee->full_name,
+                                'leave_status' => 'Approved',
+                                'leave_reason' => $leave->leave_reason,
+                                'leave_start_date' => $leave->start_date,
+                                'leave_end_date' => $leave->end_date,
+                                'total_leave_days' => $leave->total_leave_days,
+                            ]);
+                        }
+                    } catch (\Throwable $e) {
+                        \Log::warning('Company leave auto-approve notification failed: ' . $e->getMessage());
+                    }
+                    return;
+                }
+
                 try {
                     // Send SMS notification to specified numbers
                     $this->sendLeaveCreationSMS($employee, $leaveTypeName, $leave);
@@ -424,7 +469,9 @@ class LeaveController extends Controller
                 Utility::addCalendarData($request1, $type);
             }
 
-            return redirect()->route('leave.index')->with('success', __('Leave successfully created.'));
+            return redirect()->route('leave.index')->with('success', $autoApproved
+                ? __('Leave approved successfully.')
+                : __('Leave successfully created.'));
         } else {
             return redirect()->back()->with('error', __('Permission denied.'));
         }

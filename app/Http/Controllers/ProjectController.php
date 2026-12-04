@@ -21,6 +21,63 @@ class ProjectController extends Controller
     {
         return $query->select('employee_id')->from('terminations');
     }
+
+    /**
+     * Employees who can still be assigned: approved, not terminated,
+     * not resigned, and their login is active.
+     */
+    protected function activeEmployees()
+    {
+        return Employee::query()
+            ->where('approval_status', 'approved')
+            ->whereNotIn('id', function ($q) {
+                $this->terminatedEmployeeSubquery($q);
+            })
+            ->whereNotIn('id', function ($q) {
+                $q->select('employee_id')
+                    ->from('resignations')
+                    ->whereNotNull('employee_id')
+                    ->whereDate('resignation_date', '<=', now());
+            })
+            ->whereHas('user', function ($q) {
+                $q->where('is_active', 1);
+            });
+    }
+
+    protected function onlyActiveAssignments($assignedData): array
+    {
+        if (!is_array($assignedData)) {
+            return [];
+        }
+
+        $activeIds = array_flip(
+            $this->activeEmployees()->pluck('id')->map(function ($id) {
+                return (int) $id;
+            })->all()
+        );
+
+        $filtered = [];
+        foreach ($assignedData as $assignment) {
+            if (!is_array($assignment)) {
+                continue;
+            }
+            $ids = array_values(array_filter((array) ($assignment['employee_ids'] ?? []), function ($id) use ($activeIds) {
+                return isset($activeIds[(int) $id]);
+            }));
+            if ($ids === []) {
+                continue;
+            }
+            $assignment['employee_ids'] = $ids;
+            if (!empty($assignment['employees']) && is_array($assignment['employees'])) {
+                $assignment['employees'] = array_values(array_filter($assignment['employees'], function ($emp) use ($activeIds) {
+                    return is_array($emp) && isset($activeIds[(int) ($emp['id'] ?? 0)]);
+                }));
+            }
+            $filtered[] = $assignment;
+        }
+
+        return $filtered;
+    }
     
     public function index()
     {
@@ -56,8 +113,8 @@ class ProjectController extends Controller
         
         // Preload data
         $departments = Department::whereIn('id', $departmentIds)->get()->keyBy('id');
-        $employees = Employee::with('user')->whereIn('id', $employeeIds)->get()->keyBy('id');
-        $siteHeads = Employee::with('user')->whereIn('id', $siteHeadIds)->get()->keyBy('id');
+        $employees = $this->activeEmployees()->with('user')->whereIn('id', $employeeIds)->get()->keyBy('id');
+        $siteHeads = $this->activeEmployees()->with('user')->whereIn('id', $siteHeadIds)->get()->keyBy('id');
         
         return view('projects.index', compact('projects', 'departments', 'employees', 'siteHeads'));
     }
@@ -387,19 +444,8 @@ class ProjectController extends Controller
             $uiUxDept = Department::where('name', 'UI-UX Designer')->first();
             $uiUxDeptId = $uiUxDept ? $uiUxDept->id : '';
             
-            // Exclude terminated employees from selectable lists
-            $employees = Employee::with('user')
-                ->whereNotIn('id', function ($q) {
-                    $this->terminatedEmployeeSubquery($q);
-                })
-                ->get();
-
-            $teamLeaders = Employee::with('user')
-                ->where('is_team_leader', 1)
-                ->whereNotIn('id', function ($q) {
-                    $this->terminatedEmployeeSubquery($q);
-                })
-                ->get();
+            $employees = $this->activeEmployees()->with('user')->get();
+            $teamLeaders = $this->activeEmployees()->with('user')->where('is_team_leader', 1)->get();
                 
             return view('projects.create', compact('branches', 'departments', 'employees', 'uiUxDeptId', 'teamLeaders')); // Add branches
         }
@@ -539,19 +585,8 @@ class ProjectController extends Controller
             $uiUxDept = Department::where('name', 'UI-UX Designer')->first();
             $uiUxDeptId = $uiUxDept ? $uiUxDept->id : '';
             
-            // Exclude terminated employees from selectable lists
-            $employees = Employee::with('user')
-                ->whereNotIn('id', function ($q) {
-                    $this->terminatedEmployeeSubquery($q);
-                })
-                ->get();
-                
-            $teamLeaders = Employee::with('user')
-                ->where('is_team_leader', 1)
-                ->whereNotIn('id', function ($q) {
-                    $this->terminatedEmployeeSubquery($q);
-                })
-                ->get();
+            $employees = $this->activeEmployees()->with('user')->get();
+            $teamLeaders = $this->activeEmployees()->with('user')->where('is_team_leader', 1)->get();
             
             if (is_string($project->assigned_data)) {
                 $decoded = json_decode($project->assigned_data, true);
@@ -559,6 +594,7 @@ class ProjectController extends Controller
             } elseif (!is_array($project->assigned_data)) {
                 $project->assigned_data = [];
             }
+            $project->assigned_data = $this->onlyActiveAssignments($project->assigned_data);
             
             return view('projects.edit', compact('project', 'branches', 'departments', 'employees', 'uiUxDeptId', 'teamLeaders')); // Add branches
         }
@@ -708,10 +744,8 @@ class ProjectController extends Controller
     public function getEmployeesByDepartment($id, Request $request)
     {
         try {
-            $employees = Employee::where('department_id', $id)
-                ->whereNotIn('id', function ($q) {
-                    $this->terminatedEmployeeSubquery($q);
-                })
+            $employees = $this->activeEmployees()
+                ->where('department_id', $id)
                 ->whereHas('user', function($query) {
                     $query->where('type', 'employee');
                 })
@@ -743,11 +777,8 @@ class ProjectController extends Controller
                 return response()->json([]);
             }
 
-            $employees = Employee::query()
+            $employees = $this->activeEmployees()
                 ->whereIn('department_id', $departmentIds)
-                ->whereNotIn('id', function ($q) {
-                    $this->terminatedEmployeeSubquery($q);
-                })
                 ->whereHas('user', function ($query) {
                     $query->where('type', 'employee');
                 })

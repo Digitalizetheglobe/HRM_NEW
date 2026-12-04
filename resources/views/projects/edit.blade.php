@@ -69,7 +69,7 @@
         <div class="col-lg-12 col-md-12 col-sm-12">
             <div class="form-group mb-0">
                 {{ Form::label('project_description', __('Project Description'), ['class' => 'form-label fw-bold']) }}
-                {{ Form::textarea('project_description', null, ['class' => 'form-control shadow-sm', 'rows' => '3', 'placeholder' => __('Enter Project Description')]) }}
+                {{ Form::textarea('project_description', null, ['class' => 'form-control shadow-sm', 'rows' => '2', 'placeholder' => __('Enter Project Description')]) }}
             </div>
         </div>
     </div>
