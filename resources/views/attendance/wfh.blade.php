@@ -13,6 +13,7 @@
     @if (($isEmployee && empty($wfhProbationBlocked)) || $canApprove)
         <button type="button"
                 class="btn btn-sm btn-primary"
+                id="wfhAddBtn"
                 data-bs-toggle="modal"
                 data-bs-target="#wfhModal"
                 title="{{ $isEmployee ? __('Request WFH') : __('Assign WFH') }}"
@@ -62,35 +63,12 @@
     .hrm-badge-pending  { background: #fef3c7; color: #92400e; }
     .hrm-badge-rejected { background: #fee2e2; color: #991b1b; }
 
-    .hrm-icon-btn { width: 32px; height: 32px; border-radius: 8px; border: none; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; font-size: 0.9rem; transition: all 0.2s; padding: 0; color: #fff; }
-    .hrm-icon-btn-success { background: #198754; color: #fff; }
-    .hrm-icon-btn-success:hover { background: #157347; color: #fff; }
-    .hrm-icon-btn-danger  { background: #dc3545; color: #fff; }
-    .hrm-icon-btn-danger:hover { background: #bb2d3b; color: #fff; }
-    .hrm-wfh-del-btn { width: 32px; height: 32px; border-radius: 8px; border: 1px solid #fecaca; background: #fff; color: #dc2626; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; padding: 0; }
-    .hrm-wfh-del-btn:hover { background: #fee2e2; color: #b91c1c; }
-
     .wfh-mobile-card { padding: 14px 16px; border-bottom: 1px solid #f1f5f9; }
     .wfh-mobile-card:last-child { border-bottom: none; }
 
-    .hrm-modal .modal-content { border: none; border-radius: 16px; box-shadow: 0 20px 60px rgba(0,0,0,0.15); overflow: visible; }
-    .hrm-modal .modal-header { background: linear-gradient(135deg, #001a3b, #1e3a8a); padding: 18px 22px; border: none; border-top-left-radius: 16px; border-top-right-radius: 16px; }
-    .hrm-modal .modal-title { color: #fff; font-weight: 700; font-size: 1rem; display: flex; align-items: center; gap: 8px; }
-    .hrm-modal .btn-close { filter: brightness(0) invert(1); }
-    .hrm-modal .modal-body { padding: 22px; overflow: visible; }
-    .hrm-modal .modal-footer { padding: 14px 22px; background: #fafbfd; border-top: 1px solid #f1f5f9; border-bottom-left-radius: 16px; border-bottom-right-radius: 16px; }
-    .hrm-modal-label { font-size: 0.78rem; font-weight: 700; color: #374151; text-transform: uppercase; letter-spacing: 0.04em; margin-bottom: 6px; display: flex; align-items: center; gap: 6px; }
-    .hrm-modal-label i { color: #001a3b; }
-    .hrm-modal-input, .hrm-modal-select, .hrm-modal-textarea { width: 100%; border: 2px solid #e8edf5; border-radius: 10px; padding: 9px 13px; font-size: 0.85rem; color: #1e293b; background: #fafbfd; outline: none; transition: all 0.2s; font-family: 'Inter', sans-serif; }
-    .hrm-modal-input:focus, .hrm-modal-select:focus, .hrm-modal-textarea:focus { border-color: #001a3b; background: #fff; box-shadow: 0 0 0 4px rgba(0,26,59,0.08); }
-    .hrm-modal-textarea { resize: vertical; min-height: 90px; }
-    .hrm-modal-btn-cancel { background: #f1f5f9; color: #374151; border: none; border-radius: 10px; padding: 9px 20px; font-size: 0.84rem; font-weight: 600; display: inline-flex; align-items: center; gap: 5px; cursor: pointer; transition: all 0.2s; }
-    .hrm-modal-btn-cancel:hover { background: #e2e8f0; }
-    .hrm-modal-btn-submit { background: linear-gradient(135deg, #001a3b, #1e3a8a); color: #fff; border: none; border-radius: 10px; padding: 9px 22px; font-size: 0.84rem; font-weight: 700; display: inline-flex; align-items: center; gap: 5px; cursor: pointer; transition: all 0.2s; box-shadow: 0 4px 14px rgba(0,26,59,0.25); }
-    .hrm-modal-btn-submit:hover { transform: translateY(-1px); box-shadow: 0 6px 18px rgba(0,26,59,0.35); }
     .hrm-wfh-wrap .choices { margin-bottom: 0; }
     .hrm-wfh-wrap .choices__inner { min-height: 36px; padding: 3px 10px; border: 1px solid #e2e8f0; border-radius: 8px; background: #fff; font-size: 0.84rem; }
-    .hrm-wfh-wrap .hrm-modal .choices__inner { min-height: 42px; padding: 6px 12px; border: 2px solid #e8edf5; border-radius: 10px; background: #fafbfd; }
+    #wfhModal .choices__inner { min-height: 42px; padding: 6px 12px; }
     .hrm-wfh-wrap .choices__list--dropdown { z-index: 1070; border-radius: 10px; border-color: #e2e8f0; box-shadow: 0 10px 30px rgba(0,26,59,0.12); }
     .hrm-wfh-wrap .choices__list--dropdown .choices__item--selectable.is-highlighted { background: #eff6ff; color: #1e3a8a; }
     .hrm-bulk-del-btn { width: auto !important; height: auto !important; padding: 6px 14px !important; background: #dc3545; color: #fff; border: none; border-radius: 8px; font-size: 0.78rem; font-weight: 700; white-space: nowrap; display: inline-flex; align-items: center; gap: 6px; cursor: pointer; transition: background 0.2s; }
@@ -158,7 +136,7 @@
             <input type="hidden" name="status" value="{{ $statusFilter }}">
             @if (!$isEmployee)
                 <div class="col-12 col-sm-6 col-md-4">
-                    <label class="hrm-modal-label mb-1" style="font-size:0.7rem;">
+                    <label class="form-label fw-bold mb-1" style="font-size:0.7rem;">
                         <i class="ti ti-user"></i> {{ __('Employee') }}
                     </label>
                     <select name="employee_id" id="wfhFilterEmployeeSelect" class="form-select form-select-sm" style="border-radius:8px; border-color:#e2e8f0;">
@@ -172,13 +150,13 @@
                 </div>
             @endif
             <div class="col-6 col-sm-4 col-md-3">
-                <label class="hrm-modal-label mb-1" style="font-size:0.7rem;">
+                <label class="form-label fw-bold mb-1" style="font-size:0.7rem;">
                     <i class="ti ti-calendar"></i> {{ __('From Date') }}
                 </label>
                 <input type="date" name="from_date" value="{{ $fromDate ?? '' }}" class="form-control form-control-sm" style="border-radius:8px; border-color:#e2e8f0;">
             </div>
             <div class="col-6 col-sm-4 col-md-3">
-                <label class="hrm-modal-label mb-1" style="font-size:0.7rem;">
+                <label class="form-label fw-bold mb-1" style="font-size:0.7rem;">
                     <i class="ti ti-calendar"></i> {{ __('To Date') }}
                 </label>
                 <input type="date" name="to_date" value="{{ $toDate ?? '' }}" class="form-control form-control-sm" style="border-radius:8px; border-color:#e2e8f0;">
@@ -309,45 +287,51 @@
                                 @endif
                             </td>
                             @if ($canApprove)
-                                <td class="text-end">
-                                    <div class="d-inline-flex align-items-center gap-2">
-                                        @if ($wfh->status === 'Pending')
-                                            <button type="button"
-                                                    class="hrm-icon-btn hrm-icon-btn-success approve-wfh-btn"
-                                                    data-action="{{ route('attendance.wfh.approve', $wfh->id) }}"
-                                                    data-employee="{{ $wfh->employee->full_name ?? $wfh->employee->name ?? '-' }}"
-                                                    data-dates="{{ \Carbon\Carbon::parse($wfh->start_date)->format('d M Y') }}{{ $wfh->start_date !== $wfh->end_date ? ' - ' . \Carbon\Carbon::parse($wfh->end_date)->format('d M Y') : '' }}"
-                                                    data-bs-toggle="modal"
-                                                    data-bs-target="#approveWfhModal"
-                                                    title="{{ __('Approve') }}">
-                                                <i class="ti ti-check"></i>
-                                            </button>
-                                            <button type="button"
-                                                    class="hrm-icon-btn hrm-icon-btn-danger reject-wfh-btn"
-                                                    data-action="{{ route('attendance.wfh.reject', $wfh->id) }}"
-                                                    data-bs-toggle="modal"
-                                                    data-bs-target="#rejectWfhModal"
-                                                    title="{{ __('Reject') }}">
-                                                <i class="ti ti-x"></i>
-                                            </button>
-                                        @elseif ($wfh->status === 'Approved')
-                                            <button type="button"
-                                                    class="hrm-icon-btn hrm-icon-btn-danger reject-wfh-btn"
-                                                    data-action="{{ route('attendance.wfh.reject', $wfh->id) }}"
-                                                    data-bs-toggle="modal"
-                                                    data-bs-target="#rejectWfhModal"
-                                                    title="{{ __('Reject Approved WFH') }}">
-                                                <i class="ti ti-x"></i>
-                                            </button>
+                                <td class="text-center Action">
+                                    <span>
+                                        @if ($wfh->status === 'Pending' || $wfh->status === 'Approved')
+                                            <div class="action-btn bg-success ms-2">
+                                                <a href="#" class="mx-3 btn btn-sm align-items-center wfh-action-btn"
+                                                   data-approve="{{ $wfh->status === 'Pending' ? route('attendance.wfh.approve', $wfh->id) : '' }}"
+                                                   data-reject="{{ route('attendance.wfh.reject', $wfh->id) }}"
+                                                   data-employee="{{ $wfh->employee->full_name ?? $wfh->employee->name ?? '-' }}"
+                                                   data-applied="{{ $wfh->created_at ? \Auth::user()->dateFormat($wfh->created_at) : '-' }}"
+                                                   data-start="{{ \Auth::user()->dateFormat($wfh->start_date) }}"
+                                                   data-end="{{ \Auth::user()->dateFormat($wfh->end_date) }}"
+                                                   data-reason="{{ $wfh->reason }}"
+                                                   data-status="{{ $wfh->status }}"
+                                                   data-bs-toggle="modal"
+                                                   data-bs-target="#wfhActionModal"
+                                                   data-bs-original-title="{{ __('Work From Home Action') }}"
+                                                   title="{{ __('Work From Home Action') }}">
+                                                    <i class="ti ti-caret-right text-white"></i>
+                                                </a>
+                                            </div>
                                         @endif
-                                        <form method="POST" action="{{ route('attendance.wfh.destroy', $wfh->id) }}" class="d-inline m-0" onsubmit="return confirm('{{ __('Delete this Work From Home entry?') }}');">
-                                            @csrf
-                                            @method('DELETE')
-                                            <button type="submit" class="hrm-wfh-del-btn" title="{{ __('Delete') }}">
-                                                <i class="ti ti-trash"></i>
-                                            </button>
-                                        </form>
-                                    </div>
+                                        <div class="action-btn bg-info ms-2">
+                                            <a href="#" class="mx-3 btn btn-sm align-items-center wfh-edit-btn"
+                                               data-employee-id="{{ $wfh->employee_id }}"
+                                               data-start="{{ \Carbon\Carbon::parse($wfh->start_date)->format('Y-m-d') }}"
+                                               data-end="{{ \Carbon\Carbon::parse($wfh->end_date)->format('Y-m-d') }}"
+                                               data-reason="{{ $wfh->reason }}"
+                                               data-update="{{ route('attendance.wfh.update', $wfh->id) }}"
+                                               data-bs-toggle="modal"
+                                               data-bs-target="#wfhModal"
+                                               data-bs-original-title="{{ __('Edit') }}"
+                                               title="{{ __('Edit') }}">
+                                                <i class="ti ti-pencil text-white"></i>
+                                            </a>
+                                        </div>
+                                        <div class="action-btn bg-danger ms-2">
+                                            <form method="POST" action="{{ route('attendance.wfh.destroy', $wfh->id) }}" id="delete-wfh-{{ $wfh->id }}">
+                                                @csrf
+                                                @method('DELETE')
+                                                <a href="#" class="mx-3 btn btn-sm align-items-center bs-pass-para" data-bs-original-title="{{ __('Delete') }}" title="{{ __('Delete') }}">
+                                                    <i class="ti ti-trash text-white"></i>
+                                                </a>
+                                            </form>
+                                        </div>
+                                    </span>
                                 </td>
                             @endif
                         </tr>
@@ -412,44 +396,48 @@
                             @endif
                         </div>
                         @if ($canApprove)
-                            <div class="d-inline-flex align-items-center gap-2">
-                                @if ($wfh->status === 'Pending')
-                                    <button type="button"
-                                            class="hrm-icon-btn hrm-icon-btn-success approve-wfh-btn"
-                                            data-action="{{ route('attendance.wfh.approve', $wfh->id) }}"
-                                            data-employee="{{ $wfh->employee->full_name ?? $wfh->employee->name ?? '-' }}"
-                                            data-dates="{{ \Carbon\Carbon::parse($wfh->start_date)->format('d M Y') }}{{ $wfh->start_date !== $wfh->end_date ? ' - ' . \Carbon\Carbon::parse($wfh->end_date)->format('d M Y') : '' }}"
-                                            data-bs-toggle="modal"
-                                            data-bs-target="#approveWfhModal"
-                                            title="{{ __('Approve') }}">
-                                        <i class="ti ti-check"></i>
-                                    </button>
-                                    <button type="button"
-                                            class="hrm-icon-btn hrm-icon-btn-danger reject-wfh-btn"
-                                            data-action="{{ route('attendance.wfh.reject', $wfh->id) }}"
-                                            data-bs-toggle="modal"
-                                            data-bs-target="#rejectWfhModal"
-                                            title="{{ __('Reject') }}">
-                                        <i class="ti ti-x"></i>
-                                    </button>
-                                @elseif ($wfh->status === 'Approved')
-                                    <button type="button"
-                                            class="hrm-icon-btn hrm-icon-btn-danger reject-wfh-btn"
-                                            data-action="{{ route('attendance.wfh.reject', $wfh->id) }}"
-                                            data-bs-toggle="modal"
-                                            data-bs-target="#rejectWfhModal"
-                                            title="{{ __('Reject Approved WFH') }}">
-                                        <i class="ti ti-x"></i>
-                                    </button>
+                            <span>
+                                @if ($wfh->status === 'Pending' || $wfh->status === 'Approved')
+                                    <div class="action-btn bg-success ms-2">
+                                        <a href="#" class="mx-3 btn btn-sm align-items-center wfh-action-btn"
+                                           data-approve="{{ $wfh->status === 'Pending' ? route('attendance.wfh.approve', $wfh->id) : '' }}"
+                                           data-reject="{{ route('attendance.wfh.reject', $wfh->id) }}"
+                                           data-employee="{{ $wfh->employee->full_name ?? $wfh->employee->name ?? '-' }}"
+                                           data-applied="{{ $wfh->created_at ? \Auth::user()->dateFormat($wfh->created_at) : '-' }}"
+                                           data-start="{{ \Auth::user()->dateFormat($wfh->start_date) }}"
+                                           data-end="{{ \Auth::user()->dateFormat($wfh->end_date) }}"
+                                           data-reason="{{ $wfh->reason }}"
+                                           data-status="{{ $wfh->status }}"
+                                           data-bs-toggle="modal"
+                                           data-bs-target="#wfhActionModal"
+                                           title="{{ __('Work From Home Action') }}">
+                                            <i class="ti ti-caret-right text-white"></i>
+                                        </a>
+                                    </div>
                                 @endif
-                                <form method="POST" action="{{ route('attendance.wfh.destroy', $wfh->id) }}" class="d-inline m-0" onsubmit="return confirm('{{ __('Delete this Work From Home entry?') }}');">
-                                    @csrf
-                                    @method('DELETE')
-                                    <button type="submit" class="hrm-wfh-del-btn" title="{{ __('Delete') }}">
-                                        <i class="ti ti-trash"></i>
-                                    </button>
-                                </form>
-                            </div>
+                                <div class="action-btn bg-info ms-2">
+                                    <a href="#" class="mx-3 btn btn-sm align-items-center wfh-edit-btn"
+                                       data-employee-id="{{ $wfh->employee_id }}"
+                                       data-start="{{ \Carbon\Carbon::parse($wfh->start_date)->format('Y-m-d') }}"
+                                       data-end="{{ \Carbon\Carbon::parse($wfh->end_date)->format('Y-m-d') }}"
+                                       data-reason="{{ $wfh->reason }}"
+                                       data-update="{{ route('attendance.wfh.update', $wfh->id) }}"
+                                       data-bs-toggle="modal"
+                                       data-bs-target="#wfhModal"
+                                       title="{{ __('Edit') }}">
+                                        <i class="ti ti-pencil text-white"></i>
+                                    </a>
+                                </div>
+                                <div class="action-btn bg-danger ms-2">
+                                    <form method="POST" action="{{ route('attendance.wfh.destroy', $wfh->id) }}">
+                                        @csrf
+                                        @method('DELETE')
+                                        <a href="#" class="mx-3 btn btn-sm align-items-center bs-pass-para" title="{{ __('Delete') }}">
+                                            <i class="ti ti-trash text-white"></i>
+                                        </a>
+                                    </form>
+                                </div>
+                            </span>
                         @endif
                     </div>
                 </div>
@@ -464,23 +452,26 @@
 
     @if (($isEmployee && empty($wfhProbationBlocked)) || $canApprove)
         <!-- Request / Assign WFH Modal -->
-        <div class="modal fade hrm-modal" id="wfhModal" tabindex="-1" aria-hidden="true">
+        <div class="modal fade" id="wfhModal" tabindex="-1" aria-hidden="true">
             <div class="modal-dialog modal-dialog-centered">
                 <div class="modal-content">
                     <div class="modal-header">
                         <h5 class="modal-title">
                             <i class="ti ti-home-plus"></i>
-                            {{ $isEmployee ? __('Work From Home Request') : __('Assign Work From Home') }}
+                            <span id="wfhModalTitleText">{{ $isEmployee ? __('Work From Home Request') : __('Assign Work From Home') }}</span>
                         </h5>
                         <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                     </div>
-                    <form action="{{ route('attendance.wfh.store') }}" method="POST" id="wfhSubmitForm">
+                    <form action="{{ route('attendance.wfh.store') }}" method="POST" id="wfhSubmitForm"
+                          data-store-url="{{ route('attendance.wfh.store') }}"
+                          data-store-title="{{ $isEmployee ? __('Work From Home Request') : __('Assign Work From Home') }}"
+                          data-store-btn="{{ $isEmployee ? __('Submit Request') : __('Assign WFH') }}">
                         @csrf
                         <div class="modal-body">
                             @if ($canApprove)
                                 <div class="mb-3">
-                                    <label class="hrm-modal-label"><i class="ti ti-user"></i> {{ __('Employee') }} <span class="text-danger">*</span></label>
-                                    <select name="employee_id" id="wfhModalEmployeeSelect" class="hrm-modal-select">
+                                    <label class="form-label fw-bold"><i class="ti ti-user"></i> {{ __('Employee') }} <span class="text-danger">*</span></label>
+                                    <select name="employee_id" id="wfhModalEmployeeSelect" class="form-control">
                                         <option value="">{{ __('Select Employee') }}</option>
                                         <option value="all">{{ __('All Employees') }}</option>
                                         @foreach ($employees as $emp)
@@ -492,11 +483,11 @@
 
                             <div class="row g-3 mb-3">
                                 <div class="col-6">
-                                    <label class="hrm-modal-label"><i class="ti ti-calendar"></i> {{ __('Start Date') }} <span class="text-danger">*</span></label>
+                                    <label class="form-label fw-bold"><i class="ti ti-calendar"></i> {{ __('Start Date') }} <span class="text-danger">*</span></label>
                                     <input type="date"
                                            name="start_date"
                                            id="wfhStartDate"
-                                           class="hrm-modal-input"
+                                           class="form-control"
                                            style="cursor:pointer;"
                                            @if($isEmployee) min="{{ date('Y-m-d') }}" @endif
                                            value="{{ old('start_date', date('Y-m-d')) }}"
@@ -504,11 +495,11 @@
                                            required>
                                 </div>
                                 <div class="col-6">
-                                    <label class="hrm-modal-label"><i class="ti ti-calendar"></i> {{ __('End Date') }} <span class="text-danger">*</span></label>
+                                    <label class="form-label fw-bold"><i class="ti ti-calendar"></i> {{ __('End Date') }} <span class="text-danger">*</span></label>
                                     <input type="date"
                                            name="end_date"
                                            id="wfhEndDate"
-                                           class="hrm-modal-input"
+                                           class="form-control"
                                            style="cursor:pointer;"
                                            @if($isEmployee) min="{{ date('Y-m-d') }}" @endif
                                            value="{{ old('end_date', date('Y-m-d')) }}"
@@ -518,17 +509,17 @@
                             </div>
 
                             <div class="mb-1">
-                                <label class="hrm-modal-label"><i class="ti ti-file-text"></i> {{ __('Reason') }} <span class="text-danger">*</span></label>
+                                <label class="form-label fw-bold"><i class="ti ti-file-text"></i> {{ __('Reason') }} <span class="text-danger">*</span></label>
                                 <textarea name="reason"
-                                          class="hrm-modal-textarea"
+                                          class="form-control"
                                           placeholder="{{ __('Enter reason for Work From Home...') }}"
                                           required>{{ old('reason') }}</textarea>
                             </div>
                         </div>
                         <div class="modal-footer">
-                            <button type="button" class="hrm-modal-btn-cancel" data-bs-dismiss="modal">{{ __('Cancel') }}</button>
-                            <button type="submit" class="hrm-modal-btn-submit" id="wfhSubmitBtn">
-                                <i class="ti ti-send"></i> {{ $isEmployee ? __('Submit Request') : __('Assign WFH') }}
+                            <input type="button" value="{{ __('Cancel') }}" class="btn btn-light" data-bs-dismiss="modal">
+                            <button type="submit" class="btn btn-primary" id="wfhSubmitBtn">
+                                {{ $isEmployee ? __('Submit Request') : __('Assign WFH') }}
                             </button>
                         </div>
                     </form>
@@ -538,65 +529,61 @@
     @endif
 
     @if ($canApprove)
-        <!-- Approve Confirmation Modal -->
-        <div class="modal fade hrm-modal" id="approveWfhModal" tabindex="-1" aria-hidden="true">
-            <div class="modal-dialog modal-dialog-centered">
+        <div class="modal fade" id="wfhActionModal" tabindex="-1" aria-hidden="true">
+            <div class="modal-dialog" role="document">
                 <div class="modal-content">
                     <div class="modal-header">
-                        <h5 class="modal-title">
-                            <i class="ti ti-circle-check"></i> {{ __('Approve WFH Request') }}
-                        </h5>
+                        <h5 class="modal-title">{{ __('Work From Home Action') }}</h5>
                         <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                     </div>
-                    <form id="approveWfhForm" method="POST">
-                        @csrf
-                        <div class="modal-body">
-                            <p class="mb-3 text-dark" style="font-size:0.88rem;">{{ __('Are you sure you want to approve Work From Home for this employee? They will be able to Punch In / Punch Out without office location restriction.') }}</p>
-                            <div class="p-3 rounded-3 bg-light border small">
-                                <div class="mb-1"><strong>{{ __('Employee:') }}</strong> <span id="approveWfhEmp">-</span></div>
-                                <div><strong>{{ __('Dates:') }}</strong> <span id="approveWfhDates">-</span></div>
+                    <div class="modal-body">
+                        <div class="row">
+                            <div class="col-12">
+                                <table class="table modal-table">
+                                    <tr>
+                                        <th>{{ __('Employee') }}</th>
+                                        <td id="wfhActionEmp">-</td>
+                                    </tr>
+                                    <tr>
+                                        <th>{{ __('Applied On') }}</th>
+                                        <td id="wfhActionApplied">-</td>
+                                    </tr>
+                                    <tr>
+                                        <th>{{ __('Start Date') }}</th>
+                                        <td id="wfhActionStart">-</td>
+                                    </tr>
+                                    <tr>
+                                        <th>{{ __('End Date') }}</th>
+                                        <td id="wfhActionEnd">-</td>
+                                    </tr>
+                                    <tr>
+                                        <th>{{ __('Reason') }}</th>
+                                        <td id="wfhActionReason">-</td>
+                                    </tr>
+                                    <tr>
+                                        <th>{{ __('Status') }}</th>
+                                        <td id="wfhActionStatus">-</td>
+                                    </tr>
+                                </table>
                             </div>
                         </div>
-                        <div class="modal-footer">
-                            <button type="button" class="hrm-modal-btn-cancel" data-bs-dismiss="modal">{{ __('Cancel') }}</button>
-                            <button type="submit" class="hrm-modal-btn-submit">
-                                <i class="ti ti-check"></i> {{ __('Confirm Approve') }}
-                            </button>
-                        </div>
-                    </form>
-                </div>
-            </div>
-        </div>
-
-        <!-- Reject Reason Modal -->
-        <div class="modal fade hrm-modal" id="rejectWfhModal" tabindex="-1" aria-hidden="true">
-            <div class="modal-dialog modal-dialog-centered">
-                <div class="modal-content">
-                    <div class="modal-header">
-                        <h5 class="modal-title">
-                            <i class="ti ti-circle-x"></i> {{ __('Reject WFH Request') }}
-                        </h5>
-                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                     </div>
-                    <form id="rejectWfhForm" method="POST">
-                        @csrf
-                        <div class="modal-body">
-                            <label class="hrm-modal-label"><i class="ti ti-file-text"></i> {{ __('Rejection Reason (Optional)') }}</label>
-                            <textarea name="rejection_reason" class="hrm-modal-textarea" placeholder="{{ __('Enter reason for rejection...') }}"></textarea>
-                        </div>
-                        <div class="modal-footer">
-                            <button type="button" class="hrm-modal-btn-cancel" data-bs-dismiss="modal">{{ __('Cancel') }}</button>
-                            <button type="submit" class="hrm-modal-btn-submit">
-                                <i class="ti ti-x"></i> {{ __('Confirm Reject') }}
-                            </button>
-                        </div>
-                    </form>
+                    <div class="modal-footer">
+                        <form id="approveWfhForm" method="POST">
+                            @csrf
+                            <input type="submit" value="{{ __('Approved') }}" class="btn btn-success rounded" id="wfhApproveSubmit">
+                        </form>
+                        <form id="rejectWfhForm" method="POST">
+                            @csrf
+                            <input type="submit" value="{{ __('Reject') }}" class="btn btn-danger rounded" id="wfhRejectSubmit">
+                        </form>
+                    </div>
                 </div>
             </div>
         </div>
 
         <!-- Bulk Delete Confirmation Modal -->
-        <div class="modal fade hrm-modal" id="bulkDeleteWfhModal" tabindex="-1" aria-hidden="true">
+        <div class="modal fade" id="bulkDeleteWfhModal" tabindex="-1" aria-hidden="true">
             <div class="modal-dialog modal-dialog-centered">
                 <div class="modal-content">
                     <div class="modal-header">
@@ -614,10 +601,8 @@
                         <p class="mb-0 text-muted small">{{ __('This action cannot be undone.') }}</p>
                     </div>
                     <div class="modal-footer">
-                        <button type="button" class="hrm-modal-btn-cancel" data-bs-dismiss="modal">{{ __('Cancel') }}</button>
-                        <button type="button" id="confirmBulkDeleteWfhBtn" class="btn btn-danger" style="border-radius:10px; padding:9px 22px; font-size:0.84rem; font-weight:700; display:inline-flex; align-items:center; gap:6px;">
-                            <i class="ti ti-trash"></i> {{ __('Yes, Delete') }}
-                        </button>
+                        <input type="button" value="{{ __('Cancel') }}" class="btn btn-light" data-bs-dismiss="modal">
+                        <button type="button" id="confirmBulkDeleteWfhBtn" class="btn btn-danger">{{ __('Yes, Delete') }}</button>
                     </div>
                 </div>
             </div>
@@ -629,19 +614,92 @@
 @push('script-page')
 <script>
 document.addEventListener('DOMContentLoaded', function () {
+    var wfhEmployeeChoices = null;
     if (typeof Choices !== 'undefined') {
         ['wfhFilterEmployeeSelect', 'wfhModalEmployeeSelect'].forEach(function (id) {
             var el = document.getElementById(id);
             if (el) {
-                new Choices(el, {
+                var instance = new Choices(el, {
                     searchEnabled: true,
                     itemSelectText: '',
                     shouldSort: false,
                     searchPlaceholderValue: '{{ __("Search employee...") }}'
                 });
+                if (id === 'wfhModalEmployeeSelect') {
+                    wfhEmployeeChoices = instance;
+                }
             }
         });
     }
+
+    const wfhForm = document.getElementById('wfhSubmitForm');
+    const wfhSubmitBtn = document.getElementById('wfhSubmitBtn');
+    const wfhTitle = document.getElementById('wfhModalTitleText');
+
+    function setWfhEmployee(employeeId) {
+        var select = document.getElementById('wfhModalEmployeeSelect');
+        if (!select) return;
+        if (wfhEmployeeChoices) {
+            wfhEmployeeChoices.removeActiveItems();
+            if (employeeId) {
+                wfhEmployeeChoices.setChoiceByValue(String(employeeId));
+            }
+        } else {
+            select.value = employeeId || '';
+        }
+    }
+
+    function resetWfhForm() {
+        if (!wfhForm) return;
+        wfhForm.action = wfhForm.getAttribute('data-store-url');
+        var method = document.getElementById('wfhFormMethod');
+        if (method) method.remove();
+        if (wfhTitle) wfhTitle.textContent = wfhForm.getAttribute('data-store-title');
+        if (wfhSubmitBtn) {
+            wfhSubmitBtn.disabled = false;
+            wfhSubmitBtn.textContent = wfhForm.getAttribute('data-store-btn');
+        }
+        var today = new Date().toISOString().slice(0, 10);
+        var startInput = document.getElementById('wfhStartDate');
+        var endInput = document.getElementById('wfhEndDate');
+        if (startInput) startInput.value = today;
+        if (endInput) endInput.value = today;
+        var reason = wfhForm.querySelector('textarea[name="reason"]');
+        if (reason) reason.value = '';
+        setWfhEmployee('');
+    }
+
+    var wfhAddBtn = document.getElementById('wfhAddBtn');
+    if (wfhAddBtn) {
+        wfhAddBtn.addEventListener('click', resetWfhForm);
+    }
+
+    document.addEventListener('click', function (e) {
+        var editBtn = e.target.closest('.wfh-edit-btn');
+        if (!editBtn || !wfhForm) return;
+        wfhForm.action = editBtn.getAttribute('data-update');
+        var method = document.getElementById('wfhFormMethod');
+        if (!method) {
+            method = document.createElement('input');
+            method.type = 'hidden';
+            method.name = '_method';
+            method.id = 'wfhFormMethod';
+            method.value = 'PUT';
+            wfhForm.appendChild(method);
+        }
+        if (wfhTitle) wfhTitle.textContent = '{{ __("Edit Work From Home") }}';
+        if (wfhSubmitBtn) {
+            wfhSubmitBtn.disabled = false;
+            wfhSubmitBtn.textContent = '{{ __("Update") }}';
+        }
+        var startInput = document.getElementById('wfhStartDate');
+        var endInput = document.getElementById('wfhEndDate');
+        if (startInput) startInput.value = editBtn.getAttribute('data-start') || '';
+        if (endInput) endInput.value = editBtn.getAttribute('data-end') || '';
+        var reason = wfhForm.querySelector('textarea[name="reason"]');
+        if (reason) reason.value = editBtn.getAttribute('data-reason') || '';
+        setWfhEmployee(editBtn.getAttribute('data-employee-id'));
+    });
 
     const startInput = document.getElementById('wfhStartDate');
     const endInput = document.getElementById('wfhEndDate');
@@ -654,8 +712,6 @@ document.addEventListener('DOMContentLoaded', function () {
         });
     }
 
-    const wfhForm = document.getElementById('wfhSubmitForm');
-    const wfhSubmitBtn = document.getElementById('wfhSubmitBtn');
     if (wfhForm && wfhSubmitBtn) {
         wfhForm.addEventListener('submit', function (e) {
             var empSelect = document.getElementById('wfhModalEmployeeSelect');
@@ -670,21 +726,32 @@ document.addEventListener('DOMContentLoaded', function () {
     }
 
     document.addEventListener('click', function (e) {
-        const approveBtn = e.target.closest('.approve-wfh-btn');
-        if (approveBtn) {
-            const form = document.getElementById('approveWfhForm');
-            if (form) form.action = approveBtn.getAttribute('data-action');
-            const emp = document.getElementById('approveWfhEmp');
-            const dt = document.getElementById('approveWfhDates');
-            if (emp) emp.textContent = approveBtn.getAttribute('data-employee') || '-';
-            if (dt) dt.textContent = approveBtn.getAttribute('data-dates') || '-';
-            return;
-        }
+        const actionBtn = e.target.closest('.wfh-action-btn');
+        if (!actionBtn) return;
 
-        const rejectBtn = e.target.closest('.reject-wfh-btn');
-        if (rejectBtn) {
-            const form = document.getElementById('rejectWfhForm');
-            if (form) form.action = rejectBtn.getAttribute('data-action');
+        const setText = function (id, value) {
+            const el = document.getElementById(id);
+            if (el) el.textContent = value || '-';
+        };
+        setText('wfhActionEmp', actionBtn.getAttribute('data-employee'));
+        setText('wfhActionApplied', actionBtn.getAttribute('data-applied'));
+        setText('wfhActionStart', actionBtn.getAttribute('data-start'));
+        setText('wfhActionEnd', actionBtn.getAttribute('data-end'));
+        setText('wfhActionReason', actionBtn.getAttribute('data-reason'));
+        setText('wfhActionStatus', actionBtn.getAttribute('data-status'));
+
+        const approveForm = document.getElementById('approveWfhForm');
+        const rejectForm = document.getElementById('rejectWfhForm');
+        const approveUrl = actionBtn.getAttribute('data-approve') || '';
+        const rejectUrl = actionBtn.getAttribute('data-reject') || '';
+        const alreadyApproved = (actionBtn.getAttribute('data-status') || '') === 'Approved';
+        if (approveForm) {
+            approveForm.action = approveUrl;
+            approveForm.classList.toggle('d-none', !approveUrl || alreadyApproved);
+        }
+        if (rejectForm) {
+            rejectForm.action = rejectUrl;
+            rejectForm.classList.toggle('d-none', !rejectUrl);
         }
     });
 

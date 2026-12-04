@@ -370,26 +370,44 @@
     animation: slideDown .18s ease;
     z-index: 1090 !important;
 }
-@media (max-width: 576px) {
-    .dash-header {
+@media (max-width: 991.98px) {
+    .dash-header,
+    .dash-header .drp-notification,
+    .dash-header .dropdown {
         transform: none !important;
     }
     .notif-panel,
     .notif-panel.show,
     .notif-panel[data-bs-popper] {
         position: fixed !important;
-        inset: 66px 12px auto 12px !important;
-        top: 66px !important;
-        left: 12px !important;
-        right: 12px !important;
-        width: calc(100vw - 24px) !important;
-        max-width: calc(100vw - 24px) !important;
+        top: 62px !important;
+        left: 10px !important;
+        right: 10px !important;
+        width: auto !important;
+        min-width: 0 !important;
+        max-width: none !important;
         margin: 0 !important;
         transform: none !important;
+        inset: 62px 10px auto 10px !important;
         z-index: 1090 !important;
     }
     .notif-panel .notif-scroll {
         max-height: 55vh !important;
+    }
+    .notif-panel-header {
+        padding: 12px 14px;
+        gap: 8px;
+    }
+    .notif-panel-header h6 {
+        min-width: 0;
+        font-size: 14px;
+    }
+    .notif-item {
+        padding: 12px 14px;
+        gap: 10px;
+    }
+    .notif-body-text .n-title {
+        white-space: normal;
     }
 }
 @keyframes slideDown {
@@ -465,7 +483,7 @@
     padding: 13px 18px;
     border-bottom: 1px solid #f0f3f7;
     transition: background .15s;
-    cursor: default;
+    cursor: pointer;
     position: relative;
 }
 .notif-item.unread {
@@ -541,6 +559,12 @@
     font-size: 14px;
 }
 .notif-action-btn:hover { transform: scale(1.1); opacity: .85; }
+.notif-hit {
+    position: absolute;
+    inset: 0;
+    z-index: 3;
+    border-radius: inherit;
+}
 .notif-action-btn.blue-btn   { background: linear-gradient(135deg,#1565C0,#008ecc); color:#fff; }
 .notif-action-btn.green-btn  { background: linear-gradient(135deg,#2e7d32,#43a047); color:#fff; }
 .notif-action-btn.amber-btn  { background: linear-gradient(135deg,#e65100,#ff8f00); color:#fff; }
@@ -901,6 +925,29 @@
         @endif
 
     </div>{{-- /.notif-panel --}}
+    <script>
+        document.querySelectorAll('.notif-panel .notif-item').forEach(function (item) {
+            if (item.querySelector('.notif-hit')) {
+                return;
+            }
+            var link = item.querySelector('a.notif-action-btn');
+            if (!link) {
+                return;
+            }
+            var hit = document.createElement('a');
+            hit.className = 'notif-hit';
+            hit.href = link.getAttribute('href') || '#';
+            ['data-ajax-popup', 'data-url', 'data-size', 'data-title', 'data-notification-id'].forEach(function (attr) {
+                if (link.hasAttribute(attr)) {
+                    hit.setAttribute(attr, link.getAttribute(attr));
+                }
+            });
+            if (link.classList.contains('mark-notification-read')) {
+                hit.classList.add('mark-notification-read');
+            }
+            item.appendChild(hit);
+        });
+    </script>
 </li>
             @endif
         </ul>

@@ -385,7 +385,7 @@ $(document).ready(function() {
         employeeSelect.html('<option value="">{{ __("Loading employees...") }}</option>');
 
         $.ajax({
-            url: '{{ route("get-employees-by-department", "") }}/' + deptId,
+            url: '{{ url("get-employees-by-department") }}/' + deptId,
             type: 'GET',
             success: function(data) {
                 allEmployees[deptId] = data;

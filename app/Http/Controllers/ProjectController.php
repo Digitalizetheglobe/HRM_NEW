@@ -65,22 +65,8 @@ class ProjectController extends Controller
     public function show(Project $project)
     {
         if (\Auth::user()->type == 'employee') {
-            // Ensure employee is assigned
-            $isAssigned = false;
             $employeeId = \Auth::user()->employee->id ?? 0;
-            
-            foreach ($project->assigned_data ?? [] as $data) {
-                if (isset($data['employee_ids']) && in_array($employeeId, $data['employee_ids'])) {
-                    $isAssigned = true; break;
-                }
-                if (isset($data['employees'])) {
-                    foreach ($data['employees'] as $emp) {
-                        if ($emp['id'] == $employeeId) {
-                            $isAssigned = true; break 2;
-                        }
-                    }
-                }
-            }
+            $isAssigned = $this->employeeIsAssigned($project, $employeeId);
             if (!$isAssigned && !\Auth::user()->can('Create Employee') && !\Auth::user()->isTester()) {
                 return redirect()->back()->with('error', 'Permission denied.');
             }
@@ -512,19 +498,10 @@ class ProjectController extends Controller
 
             $project = Project::create($projectData);
 
-            // Notify assigned employees
-            $employeeIds = collect($assignedData)->pluck('employee_ids')->flatten()->unique()->toArray();
-            if (!empty($employeeIds)) {
-                $usersToNotify = \App\Models\User::whereHas('employee', function($q) use ($employeeIds) {
-                    $q->whereIn('id', $employeeIds);
-                })->get();
-
-                foreach ($usersToNotify as $userToNotify) {
-                    $userToNotify->notify(new \App\Notifications\ProjectAssignmentNotification($project));
-                }
-            }
-
             DB::commit();
+
+            $employeeIds = collect($assignedData)->pluck('employee_ids')->flatten()->unique()->all();
+            $this->notifyAssignedEmployees($project, $employeeIds);
 
             if ($request->ajax()) {
                 return response()->json([
@@ -683,27 +660,14 @@ class ProjectController extends Controller
 
             $project->update($updateData);
 
-            // Get new assignees after update
-            $newAssignees = collect($assignedData)->pluck('employee_ids')->flatten()->unique()->toArray();
-            
-            // Notify newly assigned employees
-            $newlyAssignedIds = array_diff($newAssignees, $oldAssignees);
-            if (!empty($newlyAssignedIds)) {
-                $usersToNotify = \App\Models\User::whereHas('employee', function($q) use ($newlyAssignedIds) {
-                    $q->whereIn('id', $newlyAssignedIds);
-                })->get();
-
-                foreach ($usersToNotify as $userToNotify) {
-                    $userToNotify->notify(new \App\Notifications\ProjectAssignedNotification([
-                        'project_id' => $project->id,
-                        'message' => 'You have been assigned to a new project: ' . $project->project_name,
-                        'project_name' => $project->project_name,
-                        'url' => route('dashboard')
-                    ]));
-                }
-            }
-
             DB::commit();
+
+            $newAssignees = collect($assignedData)->pluck('employee_ids')->flatten()->map(function ($id) {
+                return (string) $id;
+            })->unique()->all();
+            $oldAssignees = array_map('strval', $oldAssignees);
+            $newlyAssignedIds = array_values(array_diff($newAssignees, $oldAssignees));
+            $this->notifyAssignedEmployees($project, $newlyAssignedIds);
 
             if ($request->ajax()) {
                 return response()->json([
@@ -858,4 +822,67 @@ class ProjectController extends Controller
         ], 500);
     }
 }
+
+    private function employeeIsAssigned(Project $project, $employeeId): bool
+    {
+        $needle = (string) $employeeId;
+        foreach ($project->assigned_data ?? [] as $data) {
+            if (!is_array($data)) {
+                continue;
+            }
+            foreach ((array) ($data['employee_ids'] ?? []) as $id) {
+                if ((string) $id === $needle) {
+                    return true;
+                }
+            }
+            foreach ((array) ($data['employees'] ?? []) as $emp) {
+                if (is_array($emp) && (string) ($emp['id'] ?? '') === $needle) {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
+    private function notifyAssignedEmployees(Project $project, array $employeeIds): void
+    {
+        $employeeIds = array_values(array_unique(array_filter($employeeIds, function ($id) {
+            return $id !== null && $id !== '';
+        })));
+        if ($employeeIds === []) {
+            return;
+        }
+
+        try {
+            $users = \App\Models\User::whereHas('employee', function ($q) use ($employeeIds) {
+                $q->whereIn('id', $employeeIds);
+            })->get();
+
+            if ($users->isEmpty()) {
+                return;
+            }
+
+            $title = 'New Project Assigned';
+            $body = (string) $project->project_name;
+            $url = route('projects.show', $project->id);
+
+            foreach ($users as $userToNotify) {
+                $userToNotify->notify(new \App\Notifications\ProjectAssignmentNotification($project));
+            }
+
+            app(\App\Services\FcmPushService::class)->sendToUsers(
+                $users->pluck('id')->all(),
+                $title,
+                $body,
+                [
+                    'type' => 'project_assigned',
+                    'url' => $url,
+                    'project_id' => (string) $project->id,
+                ]
+            );
+        } catch (\Throwable $e) {
+            \Log::warning('Project assignment notification failed: ' . $e->getMessage());
+        }
+    }
 }

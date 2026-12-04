@@ -313,6 +313,60 @@ class WorkFromHomeController extends Controller
                 : __('Work From Home assigned and approved successfully.'));
     }
 
+    public function update(Request $request, $id)
+    {
+        $this->ensureTableExists();
+
+        $user = Auth::user();
+        if ($user->type === 'employee' || !$this->canApprove()) {
+            return redirect()->back()->with('error', __('Permission denied.'));
+        }
+
+        $wfh = WorkFromHome::where('id', $id)
+            ->where('created_by', $user->creatorId())
+            ->firstOrFail();
+
+        $validator = \Validator::make($request->all(), [
+            'employee_id' => 'required|integer',
+            'start_date'  => 'required|date',
+            'end_date'    => 'required|date|after_or_equal:start_date',
+            'reason'      => 'required|string|max:1000',
+        ]);
+        if ($validator->fails()) {
+            return redirect()->back()->withInput()->with('error', $validator->errors()->first());
+        }
+
+        $employee = Employee::where('created_by', $user->creatorId())->findOrFail($request->employee_id);
+
+        $overlap = WorkFromHome::where('employee_id', $employee->id)
+            ->where('id', '!=', $wfh->id)
+            ->whereIn('status', ['Pending', 'Approved'])
+            ->where(function ($q) use ($request) {
+                $q->whereBetween('start_date', [$request->start_date, $request->end_date])
+                  ->orWhereBetween('end_date', [$request->start_date, $request->end_date])
+                  ->orWhere(function ($q2) use ($request) {
+                      $q2->where('start_date', '<=', $request->start_date)
+                         ->where('end_date', '>=', $request->end_date);
+                  });
+            })
+            ->exists();
+
+        if ($overlap && in_array($wfh->status, ['Pending', 'Approved'], true)) {
+            return redirect()->back()
+                ->withInput()
+                ->with('error', __('A Pending or Approved WFH entry already exists for the selected date range.'));
+        }
+
+        $wfh->employee_id = $employee->id;
+        $wfh->start_date = $request->start_date;
+        $wfh->end_date = $request->end_date;
+        $wfh->reason = trim($request->reason);
+        $wfh->save();
+
+        return redirect()->route('attendance.wfh.index')
+            ->with('success', __('Work From Home updated successfully.'));
+    }
+
     public function approve($id)
     {
         $this->ensureTableExists();

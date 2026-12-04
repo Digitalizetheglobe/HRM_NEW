@@ -25,7 +25,7 @@ class ProjectAssignmentNotification extends Notification
     {
         return [
             'title' => 'New Project Assigned',
-            'message' => 'A new project (' . $this->project->project_name . ') has been assigned to you. Please review the project details and start working on it.',
+            'message' => $this->project->project_name,
             'url' => route('projects.show', $this->project->id),
         ];
     }
