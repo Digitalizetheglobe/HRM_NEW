@@ -45,6 +45,12 @@ class ProjectDocumentController extends Controller
             ]);
         }
 
+        app(\App\Services\ProjectCompanyNotifier::class)->notifyIfEmployee(
+            $project,
+            'Document Uploaded',
+            Auth::user()->name . ' uploaded a document on ' . $project->project_name
+        );
+
         return back()->with('success', 'Document uploaded successfully.');
     }
 
@@ -65,7 +71,16 @@ class ProjectDocumentController extends Controller
             ]);
         }
 
+        $project = Project::find($document->project_id);
         $document->delete();
+
+        if ($project) {
+            app(\App\Services\ProjectCompanyNotifier::class)->notifyIfEmployee(
+                $project,
+                'Document Deleted',
+                Auth::user()->name . ' deleted a document on ' . $project->project_name
+            );
+        }
 
         return back()->with('success', 'Document deleted successfully.');
     }

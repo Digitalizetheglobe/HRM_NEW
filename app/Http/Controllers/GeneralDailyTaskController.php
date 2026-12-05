@@ -5,10 +5,15 @@ namespace App\Http\Controllers;
 use App\Models\AttendanceEmployee;
 use App\Models\Employee;
 use App\Models\GeneralDailyTask;
+use App\Models\Project;
+use App\Models\ProjectActivity;
 use App\Models\ProjectDailyUpdate;
+use App\Notifications\ProjectReportSubmittedNotification;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Notification;
 
 class GeneralDailyTaskController extends Controller
 {
@@ -37,6 +42,7 @@ class GeneralDailyTaskController extends Controller
                 'hours'     => 0,
                 'minutes'   => 0,
                 'total_minutes' => 0,
+                'entries'   => $this->loggedEntriesForDate($employeeId, $request->work_date),
             ]);
         }
 
@@ -50,6 +56,7 @@ class GeneralDailyTaskController extends Controller
                 'hours'     => 0,
                 'minutes'   => 0,
                 'total_minutes' => 0,
+                'entries'   => $this->loggedEntriesForDate($employeeId, $request->work_date),
             ]);
         }
 
@@ -59,7 +66,8 @@ class GeneralDailyTaskController extends Controller
             $clockOutTs += 86400;
         }
         $totalMinutes = (int) (max($clockOutTs - $clockInTs, 0) / 60);
-        $loggedMinutes = $this->loggedMinutesForDate($employeeId, $request->work_date);
+        $entries = $this->loggedEntriesForDate($employeeId, $request->work_date);
+        $loggedMinutes = (int) array_sum(array_column($entries, 'minutes'));
         $remainingMinutes = max($totalMinutes - $loggedMinutes, 0);
         $hours = intdiv($totalMinutes, 60);
         $minutes = $totalMinutes % 60;
@@ -74,6 +82,8 @@ class GeneralDailyTaskController extends Controller
             'total_minutes'      => $totalMinutes,
             'logged_minutes'     => $loggedMinutes,
             'remaining_minutes'  => $remainingMinutes,
+            'overtime_minutes'   => max($loggedMinutes - $totalMinutes, 0),
+            'entries'            => $entries,
         ]);
     }
     public function store(Request $request)
@@ -91,12 +101,18 @@ class GeneralDailyTaskController extends Controller
             $request->validate([
                 'project_name'             => 'nullable|string|max:255',
                 'work_date'                => 'required|date',
-                'total_day_minutes'        => 'required|integer|min:1',
+                'total_day_minutes'        => 'required|integer|min:0',
                 'tasks'                    => 'required|array|min:1',
-                'tasks.*.task_title'       => 'required|string|max:255',
+                'tasks.*.kind'             => 'nullable|in:project,other',
+                'tasks.*.task_title'       => 'nullable|string|max:255',
                 'tasks.*.task_description' => 'nullable|string',
+                'tasks.*.work_done'        => 'nullable|string',
+                'tasks.*.project_id'       => 'nullable|integer',
+                'tasks.*.module_id'        => 'nullable|integer',
                 'tasks.*.hours'            => 'required|integer|min:0|max:24',
                 'tasks.*.minutes'          => 'required|integer|min:0|max:59',
+                'tasks.*.existing_id'      => 'nullable|integer',
+                'tasks.*.existing_source'  => 'nullable|in:project,other',
             ]);
 
             if ($request->work_date > Carbon::today()->toDateString()) {
@@ -115,58 +131,217 @@ class GeneralDailyTaskController extends Controller
                 }
                 return redirect()->back()->withInput()->with('error', $msg);
             }
-            $totalDayMinutes = $attendanceMinutes;
-            if ($this->canFileForAnotherEmployee()) {
-                $totalDayMinutes = $attendanceMinutes - $this->loggedMinutesForDate($employeeId, $request->work_date);
-                if ($totalDayMinutes <= 0) {
-                    $msg = __('The daily report for this employee and date is already complete.');
-                    if ($request->ajax() || $request->wantsJson()) {
-                        return response()->json(['message' => $msg], 422);
-                    }
-                    return redirect()->back()->withInput()->with('error', $msg);
-                }
-            }
             $tasksTotalMinutes = 0;
             foreach ($request->tasks as $idx => $t) {
                 $m = ((int) $t['hours'] * 60) + (int) $t['minutes'];
                 if ($m <= 0) {
-                    $msg = __('Task #:num duration must be greater than 0 minutes.', ['num' => $idx + 1]);
-                    if ($request->ajax() || $request->wantsJson()) {
-                        return response()->json(['message' => $msg], 422);
-                    }
-                    return redirect()->back()->withInput()->with('error', $msg);
+                    return $this->workUpdateError($request, __('Work #:num duration must be greater than 0 minutes.', ['num' => $idx + 1]));
                 }
                 $tasksTotalMinutes += $m;
             }
 
-            if ($tasksTotalMinutes !== $totalDayMinutes) {
-                $msg = __('Total tasks duration (:tasks mins) must match the Day Time Duration (:day mins).', [
+            if ($tasksTotalMinutes !== $attendanceMinutes) {
+                return $this->workUpdateError($request, __('Total work duration (:tasks mins) must match the punch time (:day mins).', [
                     'tasks' => $tasksTotalMinutes,
-                    'day'   => $totalDayMinutes,
-                ]);
-                if ($request->ajax() || $request->wantsJson()) {
-                    return response()->json(['message' => $msg], 422);
-                }
-                return redirect()->back()->withInput()->with('error', $msg);
+                    'day'   => $attendanceMinutes,
+                ]));
             }
 
-            foreach ($request->tasks as $t) {
+            $prepared = [];
+            $submittedProjectIds = [];
+            foreach ($request->tasks as $idx => $t) {
+                $kind = ($t['kind'] ?? 'other') === 'project' ? 'project' : 'other';
                 $taskMinutes = ((int) $t['hours'] * 60) + (int) $t['minutes'];
-                GeneralDailyTask::create([
-                    'employee_id'      => $employeeId,
-                    'project_name'     => $request->project_name,
-                    'work_date'        => $request->work_date,
-                    'duration'         => round($taskMinutes / 60, 4),
-                    'task_title'       => $t['task_title'],
-                    'task_description' => trim((string) ($t['task_description'] ?? '')),
-                ]);
+                $existing = null;
+                $existingSource = ($t['existing_source'] ?? '') === 'project' ? 'project' : ((($t['existing_source'] ?? '') === 'other') ? 'other' : null);
+                $existingId = (int) ($t['existing_id'] ?? 0);
+                if ($existingId && $existingSource === 'project') {
+                    $existing = ProjectDailyUpdate::where('id', $existingId)
+                        ->where('employee_id', $employeeId)
+                        ->whereDate('work_date', $request->work_date)
+                        ->first();
+                    if (!$existing) {
+                        return $this->workUpdateError($request, __('Work #:num could not be updated.', ['num' => $idx + 1]));
+                    }
+                    $submittedProjectIds[] = $existing->id;
+                    if ($existing->status === 'approved') {
+                        $storedMinutes = (int) round(((float) $existing->hours_worked) * 60);
+                        if ($kind !== 'project' || $taskMinutes !== $storedMinutes) {
+                            return $this->workUpdateError($request, __('Approved work cannot be changed.'));
+                        }
+                    }
+                } elseif ($existingId && $existingSource === 'other') {
+                    $existing = GeneralDailyTask::where('id', $existingId)
+                        ->where('employee_id', $employeeId)
+                        ->whereDate('work_date', $request->work_date)
+                        ->first();
+                    if (!$existing) {
+                        return $this->workUpdateError($request, __('Work #:num could not be updated.', ['num' => $idx + 1]));
+                    }
+                }
+
+                if ($kind === 'project') {
+                    $project = Project::with('modules')->find($t['project_id'] ?? 0);
+                    if (!$project || !$this->employeeCanLogProject($project, $employeeId)) {
+                        return $this->workUpdateError($request, __('Work #:num needs one of your projects.', ['num' => $idx + 1]));
+                    }
+                    $workDone = trim((string) ($t['work_done'] ?? ''));
+                    if ($workDone === '') {
+                        return $this->workUpdateError($request, __('Work #:num needs a description of the project work.', ['num' => $idx + 1]));
+                    }
+                    $moduleId = (int) ($t['module_id'] ?? 0);
+                    $assignedModules = $project->modules->filter(function ($module) use ($employeeId) {
+                        return $this->moduleAssignedToEmployee($module, $employeeId);
+                    });
+                    if ($assignedModules->isNotEmpty()) {
+                        $module = $assignedModules->firstWhere('id', $moduleId);
+                        if (!$module) {
+                            return $this->workUpdateError($request, __('Work #:num needs a module assigned to you.', ['num' => $idx + 1]));
+                        }
+                    } else {
+                        $moduleId = null;
+                    }
+                    $prepared[] = [
+                        'kind' => 'project',
+                        'minutes' => $taskMinutes,
+                        'project' => $project,
+                        'module_id' => $moduleId ?: null,
+                        'work_done' => $workDone,
+                        'existing' => $existing,
+                        'existing_source' => $existingSource,
+                    ];
+                } else {
+                    $title = trim((string) ($t['task_title'] ?? ''));
+                    if ($title === '') {
+                        return $this->workUpdateError($request, __('Work #:num needs a title.', ['num' => $idx + 1]));
+                    }
+                    $prepared[] = [
+                        'kind' => 'other',
+                        'minutes' => $taskMinutes,
+                        'title' => $title,
+                        'description' => trim((string) ($t['task_description'] ?? '')),
+                        'existing' => $existing,
+                        'existing_source' => $existingSource,
+                    ];
+                }
             }
 
+            $approvedMissing = ProjectDailyUpdate::where('employee_id', $employeeId)
+                ->whereDate('work_date', $request->work_date)
+                ->where('status', 'approved')
+                ->when($submittedProjectIds !== [], function ($query) use ($submittedProjectIds) {
+                    $query->whereNotIn('id', $submittedProjectIds);
+                })
+                ->exists();
+            if ($approvedMissing) {
+                return $this->workUpdateError($request, __('Approved work for this day has to stay in the form.'));
+            }
+
+            $touchedProjects = [];
+            DB::transaction(function () use ($prepared, $employeeId, $request, &$touchedProjects) {
+                $keptProjectIds = [];
+                $keptTaskIds = [];
+                foreach ($prepared as $row) {
+                    $existing = $row['existing'];
+                    if ($row['kind'] === 'project') {
+                        if ($existing instanceof ProjectDailyUpdate && $existing->status === 'approved') {
+                            $keptProjectIds[] = $existing->id;
+                            continue;
+                        }
+                        if ($existing instanceof GeneralDailyTask) {
+                            $existing->delete();
+                            $existing = null;
+                        }
+                        if ($existing instanceof ProjectDailyUpdate) {
+                            $existing->fill([
+                                'project_id' => $row['project']->id,
+                                'module_id' => $row['module_id'],
+                                'work_done' => $row['work_done'],
+                                'hours_worked' => round($row['minutes'] / 60, 2),
+                            ]);
+                            if ($existing->isDirty()) {
+                                $existing->save();
+                                ProjectActivity::create([
+                                    'project_id' => $row['project']->id,
+                                    'activity' => 'Daily update edited by ' . Auth::user()->name,
+                                    'activity_type' => 'Update Submitted',
+                                    'created_by' => Auth::id(),
+                                ]);
+                            }
+                            $keptProjectIds[] = $existing->id;
+                        } else {
+                            $created = ProjectDailyUpdate::create([
+                                'project_id' => $row['project']->id,
+                                'employee_id' => $employeeId,
+                                'module_id' => $row['module_id'],
+                                'work_date' => $request->work_date,
+                                'work_done' => $row['work_done'],
+                                'hours_worked' => round($row['minutes'] / 60, 2),
+                                'status' => 'pending',
+                            ]);
+                            ProjectActivity::create([
+                                'project_id' => $row['project']->id,
+                                'activity' => 'New daily update submitted by ' . Auth::user()->name,
+                                'activity_type' => 'Update Submitted',
+                                'created_by' => Auth::id(),
+                            ]);
+                            $touchedProjects[$row['project']->id] = $row['project'];
+                            $keptProjectIds[] = $created->id;
+                        }
+                    } else {
+                        if ($existing instanceof ProjectDailyUpdate && $existing->status !== 'approved') {
+                            $existing->delete();
+                            $existing = null;
+                        }
+                        if ($existing instanceof GeneralDailyTask) {
+                            $existing->update([
+                                'duration' => round($row['minutes'] / 60, 4),
+                                'task_title' => $row['title'],
+                                'task_description' => $row['description'],
+                            ]);
+                            $keptTaskIds[] = $existing->id;
+                        } else {
+                            $created = GeneralDailyTask::create([
+                                'employee_id' => $employeeId,
+                                'project_name' => null,
+                                'work_date' => $request->work_date,
+                                'duration' => round($row['minutes'] / 60, 4),
+                                'task_title' => $row['title'],
+                                'task_description' => $row['description'],
+                            ]);
+                            $keptTaskIds[] = $created->id;
+                        }
+                    }
+                }
+
+                $pendingUpdates = ProjectDailyUpdate::where('employee_id', $employeeId)
+                    ->whereDate('work_date', $request->work_date)
+                    ->where('status', 'pending');
+                if ($keptProjectIds !== []) {
+                    $pendingUpdates->whereNotIn('id', $keptProjectIds);
+                }
+                $pendingUpdates->delete();
+
+                $otherTasks = GeneralDailyTask::where('employee_id', $employeeId)
+                    ->whereDate('work_date', $request->work_date);
+                if ($keptTaskIds !== []) {
+                    $otherTasks->whereNotIn('id', $keptTaskIds);
+                }
+                $otherTasks->delete();
+            });
+
+            try {
+                $this->notifyProjectTesters($touchedProjects);
+            } catch (\Throwable $e) {
+                \Log::warning('Project work update notification failed: ' . $e->getMessage());
+            }
+
+            $msg = __('Daily work saved. Project rows were sent for approval.');
             if ($request->ajax() || $request->wantsJson()) {
-                return response()->json(['success' => __('General daily tasks saved successfully.')]);
+                return response()->json(['success' => $msg]);
             }
 
-            return redirect()->back()->with('success', 'General daily tasks saved successfully.');
+            return redirect()->back()->with('success', $msg);
         }
 
         $request->validate([
@@ -273,15 +448,121 @@ class GeneralDailyTaskController extends Controller
         return $user->employee->id ?? null;
     }
 
+    private function loggedEntriesForDate($employeeId, $workDate): array
+    {
+        $entries = [];
+
+        $projectUpdates = ProjectDailyUpdate::with(['project', 'module'])
+            ->where('employee_id', $employeeId)
+            ->where('work_date', $workDate)
+            ->where('status', '!=', 'rejected')
+            ->orderBy('id')
+            ->get();
+        foreach ($projectUpdates as $update) {
+            $entries[] = [
+                'id' => $update->id,
+                'source' => 'project',
+                'project_id' => $update->project_id,
+                'module_id' => $update->module_id,
+                'project' => $update->project->project_name ?? '',
+                'module' => $update->module->module_name ?? '',
+                'work_done' => $update->work_done,
+                'status' => $update->status,
+                'editable' => $update->status !== 'approved',
+                'minutes' => (int) round(((float) $update->hours_worked) * 60),
+            ];
+        }
+
+        $generalTasks = GeneralDailyTask::where('employee_id', $employeeId)
+            ->where('work_date', $workDate)
+            ->orderBy('id')
+            ->get();
+        foreach ($generalTasks as $task) {
+            $entries[] = [
+                'id' => $task->id,
+                'source' => 'other',
+                'title' => $task->task_title,
+                'description' => $task->task_description,
+                'editable' => true,
+                'minutes' => (int) round(((float) $task->duration) * 60),
+            ];
+        }
+
+        return $entries;
+    }
+
     private function loggedMinutesForDate($employeeId, $workDate)
     {
-        $general = (float) GeneralDailyTask::where('employee_id', $employeeId)
-            ->where('work_date', $workDate)
-            ->sum('duration');
-        $project = (float) ProjectDailyUpdate::where('employee_id', $employeeId)
-            ->where('work_date', $workDate)
-            ->sum('hours_worked');
+        return (int) array_sum(array_column($this->loggedEntriesForDate($employeeId, $workDate), 'minutes'));
+    }
 
-        return (int) round(($general + $project) * 60);
+    private function moduleAssignedToEmployee($module, $employeeId): bool
+    {
+        $ids = array_map('strval', (array) ($module->employee_ids ?? []));
+
+        return in_array((string) $employeeId, $ids, true);
+    }
+
+    private function employeeCanLogProject(Project $project, $employeeId): bool
+    {
+        if ((string) $project->project_lead === (string) $employeeId) {
+            return true;
+        }
+
+        $needle = (string) $employeeId;
+        foreach ($project->assigned_data ?? [] as $data) {
+            if (!is_array($data)) {
+                continue;
+            }
+            foreach ((array) ($data['employee_ids'] ?? []) as $id) {
+                if ((string) $id === $needle) {
+                    return true;
+                }
+            }
+            foreach ((array) ($data['employees'] ?? []) as $emp) {
+                if (is_array($emp) && (string) ($emp['id'] ?? '') === $needle) {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
+    private function notifyProjectTesters(array $projects): void
+    {
+        if ($projects === []) {
+            return;
+        }
+
+        $testerDept = \App\Models\Department::where('name', 'Tester')->first();
+        $usersToNotify = collect();
+        if ($testerDept) {
+            $usersToNotify = \App\Models\Employee::where('department_id', $testerDept->id)
+                ->with('user')
+                ->get()
+                ->pluck('user')
+                ->filter();
+        }
+
+        foreach ($projects as $project) {
+            if ($usersToNotify->isNotEmpty()) {
+                Notification::send($usersToNotify, new ProjectReportSubmittedNotification($project));
+            }
+            app(\App\Services\ProjectCompanyNotifier::class)->notifyIfEmployee(
+                $project,
+                'Work Update',
+                Auth::user()->name . ' submitted a work update on ' . $project->project_name
+            );
+        }
+    }
+
+    private function workUpdateError(Request $request, string $message)
+    {
+        if ($request->ajax() || $request->wantsJson()) {
+            return response()->json(['message' => $message], 422);
+        }
+
+        return redirect()->back()->withInput()->with('error', $message);
     }
 }

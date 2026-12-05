@@ -17,11 +17,18 @@ class ProjectDailyUpdateController extends Controller
             'module_id' => 'required|exists:project_modules,id',
             'work_date' => 'required|date',
             'work_done' => 'required|string',
-            'hours_worked' => 'required|numeric|min:0',
+            'hours_worked' => 'required|numeric|min:0.01',
             'comment' => 'nullable|string',
         ]);
 
-        $employeeId = Auth::user()->employee->id ?? Auth::id(); // Handle depending on architecture
+        $employeeId = Auth::user()->employee->id ?? null;
+        $module = ProjectModule::where('id', $request->module_id)
+            ->where('project_id', $project->id)
+            ->first();
+        $assignedIds = array_map('strval', (array) ($module->employee_ids ?? []));
+        if (!$employeeId || !$module || !in_array((string) $employeeId, $assignedIds, true)) {
+            return redirect()->back()->with('error', __('This module is not assigned to you.'));
+        }
 
         $update = ProjectDailyUpdate::create([
             'project_id' => $project->id,
@@ -49,6 +56,12 @@ class ProjectDailyUpdateController extends Controller
                 \Illuminate\Support\Facades\Notification::send($usersToNotify, new \App\Notifications\ProjectReportSubmittedNotification($project));
             }
         }
+
+        app(\App\Services\ProjectCompanyNotifier::class)->notifyIfEmployee(
+            $project,
+            'Work Update',
+            Auth::user()->name . ' submitted a work update on ' . $project->project_name
+        );
 
         return redirect()->back()->with('success', 'Daily update submitted successfully and is pending approval.');
     }
@@ -78,6 +91,12 @@ class ProjectDailyUpdateController extends Controller
         if ($update->employee && $update->employee->user) {
             $update->employee->user->notify(new \App\Notifications\ProjectReportApprovalNotification($project));
         }
+
+        app(\App\Services\ProjectCompanyNotifier::class)->notifyIfEmployee(
+            $project,
+            'Update Approved',
+            Auth::user()->name . ' approved a work update on ' . $project->project_name
+        );
 
         return redirect()->back()->with('success', 'Update approved and project progress updated.');
     }

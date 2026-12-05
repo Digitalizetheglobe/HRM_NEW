@@ -130,6 +130,7 @@ class ProjectController extends Controller
         }
         
         $project->load(['modules', 'dailyUpdates.employee', 'dailyUpdates.module', 'delays.creator', 'documents.uploader', 'screenshots.uploader', 'activities.creator']);
+
         return view('projects.show', compact('project'));
     }
 
@@ -370,12 +371,12 @@ class ProjectController extends Controller
         $startDate = $request->input('start_date', \Carbon\Carbon::now()->format('Y-m-d'));
         $endDate = $request->input('end_date', \Carbon\Carbon::now()->format('Y-m-d'));
 
-        $myProjects = \App\Models\Project::where(function($q) use ($employeeId) {
-            $q->whereJsonContains('assigned_data', [['employee_ids' => [(string)$employeeId]]])
-              ->orWhereJsonContains('assigned_data', [['employee_ids' => [$employeeId]]])
-              ->orWhereJsonContains('assigned_data', ['employee_ids' => (string)$employeeId])
-              ->orWhereJsonContains('assigned_data', ['employee_ids' => $employeeId]);
-        })->with('modules')->get();
+        $myProjects = \App\Models\Project::with('modules')->orderBy('project_name')->get()
+            ->filter(function ($project) use ($employeeId) {
+                return (string) $project->project_lead === (string) $employeeId
+                    || $this->employeeIsAssigned($project, $employeeId);
+            })
+            ->values();
 
         $updatesQuery = \App\Models\ProjectDailyUpdate::where('employee_id', $employeeId)->with('project', 'module')->orderBy('work_date', 'desc')->orderBy('created_at', 'desc');
         $generalTasksQuery = \App\Models\GeneralDailyTask::where('employee_id', $employeeId)->orderBy('work_date', 'desc')->orderBy('created_at', 'desc');

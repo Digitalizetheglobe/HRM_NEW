@@ -580,6 +580,13 @@
 
 {{-- Daily Update Modal (Employee) --}}
 @if(\Auth::user()->type == 'employee')
+@php
+    $showEmployeeId = (string) (\Auth::user()->employee->id ?? 0);
+    $assignedModules = $project->modules->filter(function ($module) use ($showEmployeeId) {
+        $ids = array_map('strval', (array) ($module->employee_ids ?? []));
+        return in_array($showEmployeeId, $ids, true);
+    })->values();
+@endphp
 <div class="modal fade hrm-modal" id="addUpdateModal" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog">
         <div class="modal-content">
@@ -587,43 +594,73 @@
                 <h5 class="modal-title"><i class="ti ti-plus me-2"></i>{{ __('Submit Daily Update') }}</h5>
                 <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
             </div>
-            <form action="{{ route('project-updates.store', $project->id) }}" method="POST">
+            <form id="showDailyUpdateForm" action="{{ route('project-updates.store', $project->id) }}" method="POST">
                 @csrf
                 <div class="modal-body">
-                    <div class="mb-3">
-                        <label class="hrm-modal-label"><i class="ti ti-layout-grid"></i> {{ __('Module') }}</label>
-                        <select name="module_id" class="hrm-modal-select" required>
-                            <option value="">{{ __('Select Module') }}</option>
-                            @php $empId = !empty(\Auth::user()->employee) ? \Auth::user()->employee->id : 0; @endphp
-                            @foreach($project->modules as $module)
-                                @php $assignedIds = is_array($module->employee_ids) ? $module->employee_ids : []; @endphp
-                                @if(in_array($empId, $assignedIds) || in_array((string)$empId, $assignedIds))
-                                    <option value="{{ $module->id }}">{{ $module->module_name }}</option>
-                                @endif
-                            @endforeach
-                        </select>
-                    </div>
                     <div class="mb-3">
                         <label class="hrm-modal-label"><i class="ti ti-calendar"></i> {{ __('Work Date') }}</label>
                         <input type="date" name="work_date" class="hrm-modal-input" value="{{ date('Y-m-d') }}" required>
                     </div>
                     <div class="mb-3">
-                        <label class="hrm-modal-label"><i class="ti ti-file-text"></i> {{ __('Work Done') }}</label>
-                        <textarea name="work_done" class="hrm-modal-textarea" rows="3" required placeholder="{{ __('Describe what you completed today...') }}"></textarea>
+                        <label class="hrm-modal-label"><i class="ti ti-layout-grid"></i> {{ __('Module') }}</label>
+                        <select name="module_id" id="showModuleSelect" class="hrm-modal-select" style="cursor:pointer;" {{ $assignedModules->isEmpty() ? 'disabled' : 'required' }}>
+                            @if($assignedModules->isEmpty())
+                                <option value="">{{ __('No module assigned') }}</option>
+                            @elseif($assignedModules->count() === 1)
+                                <option value="{{ $assignedModules->first()->id }}" selected>{{ $assignedModules->first()->module_name }}</option>
+                            @else
+                                <option value="">{{ __('Select Module') }}</option>
+                                @foreach($assignedModules as $assignedModule)
+                                    <option value="{{ $assignedModule->id }}">{{ $assignedModule->module_name }}</option>
+                                @endforeach
+                            @endif
+                        </select>
                     </div>
                     <div class="mb-3">
-                        <label class="hrm-modal-label"><i class="ti ti-clock"></i> {{ __('Hours Worked') }}</label>
-                        <input type="number" step="0.1" name="hours_worked" class="hrm-modal-input" required placeholder="e.g. 7.5">
+                        <label class="hrm-modal-label"><i class="ti ti-file-text"></i> {{ __('Work Done') }}</label>
+                        <textarea name="work_done" id="showWorkDone" class="hrm-modal-textarea" rows="3" required placeholder="{{ __('What did you finish on this project?') }}"></textarea>
                     </div>
+                    <div class="row g-2">
+                        <div class="col-6">
+                            <label class="hrm-modal-label"><i class="ti ti-clock"></i> {{ __('Hours') }}</label>
+                            <select name="hours" id="showHours" class="hrm-modal-select" style="cursor:pointer;">
+                                @for($h = 0; $h <= 16; $h++)
+                                    <option value="{{ $h }}">{{ $h }}h</option>
+                                @endfor
+                            </select>
+                        </div>
+                        <div class="col-6">
+                            <label class="hrm-modal-label"><i class="ti ti-clock"></i> {{ __('Minutes') }}</label>
+                            <select name="minutes" id="showMinutes" class="hrm-modal-select" style="cursor:pointer;">
+                                @for($m = 0; $m < 60; $m++)
+                                    <option value="{{ $m }}">{{ $m }}m</option>
+                                @endfor
+                            </select>
+                        </div>
+                    </div>
+                    <input type="hidden" name="hours_worked" id="showHoursWorked" value="0">
                 </div>
                 <div class="modal-footer">
                     <button type="button" class="hrm-modal-btn-cancel" data-bs-dismiss="modal">{{ __('Close') }}</button>
-                    <button type="submit" class="hrm-modal-btn-submit"><i class="ti ti-send"></i> {{ __('Submit Update') }}</button>
+                    <button type="submit" class="hrm-modal-btn-submit" {{ $assignedModules->isEmpty() ? 'disabled' : '' }}><i class="ti ti-send"></i> {{ __('Submit Update') }}</button>
                 </div>
             </form>
         </div>
     </div>
 </div>
+<script>
+    document.getElementById('showDailyUpdateForm').addEventListener('submit', function(e) {
+        var hours = parseInt(document.getElementById('showHours').value, 10) || 0;
+        var minutes = parseInt(document.getElementById('showMinutes').value, 10) || 0;
+        var decimal = hours + (minutes / 60);
+        if (decimal <= 0) {
+            e.preventDefault();
+            show_toastr('Error', '{{ __('Enter hours or minutes.') }}', 'error');
+            return;
+        }
+        document.getElementById('showHoursWorked').value = decimal.toFixed(2);
+    });
+</script>
 @endif
 
 {{-- Add Module Modal --}}

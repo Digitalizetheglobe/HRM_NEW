@@ -12,7 +12,7 @@ class ProjectModuleController extends Controller
 {
     public function store(Request $request, Project $project)
     {
-        if (!Auth::user()->can('Create Employee') && Auth::user()->type != 'company' && !Auth::user()->isTester()) {
+        if (!$this->canManageModules($project)) {
             abort(403);
         }
 
@@ -41,22 +41,28 @@ class ProjectModuleController extends Controller
 
         $project->recalculateProgress();
 
+        app(\App\Services\ProjectCompanyNotifier::class)->notifyIfEmployee(
+            $project,
+            'Module Created',
+            Auth::user()->name . ' created module ' . $request->module_name . ' on ' . $project->project_name
+        );
+
         return redirect()->back()->with('success', 'Project Module added successfully.');
     }
 
     public function edit(ProjectModule $module)
     {
-        if (!Auth::user()->can('Create Employee') && Auth::user()->type != 'company' && !Auth::user()->isTester()) {
+        $project = $module->project;
+        if (!$this->canManageModules($project)) {
             abort(403);
         }
         
-        $project = $module->project;
         return view('projects.module_edit', compact('module', 'project'));
     }
 
     public function update(Request $request, ProjectModule $module)
     {
-        if (!Auth::user()->can('Create Employee') && Auth::user()->type != 'company' && !Auth::user()->isTester()) {
+        if (!$this->canManageModules($module->project)) {
             abort(403);
         }
 
@@ -106,7 +112,7 @@ class ProjectModuleController extends Controller
 
     public function destroy(ProjectModule $module)
     {
-        if (!Auth::user()->can('Create Employee') && Auth::user()->type != 'company' && !Auth::user()->isTester()) {
+        if (!$this->canManageModules($module->project)) {
             abort(403);
         }
 
@@ -129,5 +135,24 @@ class ProjectModuleController extends Controller
         }
 
         return redirect()->back()->with('success', 'Module deleted successfully.');
+    }
+
+    private function canManageModules(?Project $project): bool
+    {
+        $user = Auth::user();
+        if (!$user) {
+            return false;
+        }
+        if ($user->can('Create Employee') || $user->type == 'company' || $user->isTester()) {
+            return true;
+        }
+        if ($user->type == 'employee' && $project) {
+            $employee = \App\Models\Employee::where('user_id', $user->id)->first();
+            if ($employee && (string) $project->project_lead === (string) $employee->id) {
+                return true;
+            }
+        }
+
+        return false;
     }
 }
