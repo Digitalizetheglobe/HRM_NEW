@@ -1546,8 +1546,8 @@
                     btn.innerHTML = '<i class="fas fa-check"></i> Punched Out';
                 }
 
-                if (type === 'out') {
-                    window.location.href = "{{ route('projects.my_updates', ['work_date' => date('Y-m-d'), 'start_date' => date('Y-m-d'), 'end_date' => date('Y-m-d')]) }}";
+                if (type === 'out' && data.redirect_url) {
+                    window.location.href = data.redirect_url;
                 } else {
                     window.location.reload();
                 }

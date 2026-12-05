@@ -906,6 +906,8 @@
         setDayDuration(hiddenEl ? hiddenEl.value : 0);
     }
 
+    var isDayPunchedOut = true;
+
     function recalcTaskDurationMatch() {
         var hiddenEl = document.getElementById('total_day_minutes_hidden');
         if (!hiddenEl) return;
@@ -932,7 +934,33 @@
         }
 
         var diff = dayMins - tasksMins;
-        if (dayMins > 0 && diff === 0) {
+        if (!isDayPunchedOut && dayMins > 0) {
+            if (tasksMins > 0 && tasksMins <= dayMins) {
+                if (barEl) {
+                    barEl.style.background = '#d1fae5';
+                    barEl.style.color = '#065f46';
+                    barEl.style.borderColor = '#a7f3d0';
+                }
+                if (statusEl) statusEl.textContent = 'Valid (up to ' + formatMinsToHM(dayMins) + ' so far) ✓';
+                if (submitBtn) submitBtn.disabled = false;
+            } else if (tasksMins <= 0) {
+                if (barEl) {
+                    barEl.style.background = '#fef3c7';
+                    barEl.style.color = '#92400e';
+                    barEl.style.borderColor = '#fde68a';
+                }
+                if (statusEl) statusEl.textContent = 'Add up to ' + formatMinsToHM(dayMins) + ' so far';
+                if (submitBtn) submitBtn.disabled = true;
+            } else {
+                if (barEl) {
+                    barEl.style.background = '#fee2e2';
+                    barEl.style.color = '#991b1b';
+                    barEl.style.borderColor = '#fecaca';
+                }
+                if (statusEl) statusEl.textContent = 'Exceeded by: ' + formatMinsToHM(tasksMins - dayMins);
+                if (submitBtn) submitBtn.disabled = true;
+            }
+        } else if (dayMins > 0 && diff === 0) {
             if (barEl) {
                 barEl.style.background = '#d1fae5';
                 barEl.style.color = '#065f46';
@@ -1142,6 +1170,7 @@
             var data = await res.json();
 
             if (data.found && data.punched_out) {
+                isDayPunchedOut = true;
                 var left = typeof data.remaining_minutes === 'number' ? data.remaining_minutes : data.total_minutes;
                 applySavedEntries(data.entries || [], left > 0);
                 setDayDuration(data.total_minutes || 0);
@@ -1161,13 +1190,17 @@
                     }
                 }
             } else if (data.found && !data.punched_out) {
-                applySavedEntries(data.entries || [], false);
-                setDayDuration(0);
+                isDayPunchedOut = false;
+                var elapsed = data.total_minutes || 0;
+                var leftSoFar = typeof data.remaining_minutes === 'number' ? data.remaining_minutes : elapsed;
+                applySavedEntries(data.entries || [], elapsed > 0 && leftSoFar > 0);
+                setDayDuration(elapsed);
                 if (hintEl) {
-                    hintEl.style.color = '#d97706';
-                    hintEl.textContent = 'Punched In at ' + data.clock_in + ' (Not punched out yet).';
+                    hintEl.style.color = '#0369a1';
+                    hintEl.textContent = 'Punched In at ' + data.clock_in + ' (Working) • You can log up to ' + formatMinsToHM(elapsed) + ' so far.';
                 }
             } else {
+                isDayPunchedOut = true;
                 applySavedEntries(data.entries || [], false);
                 setDayDuration(0);
                 if (hintEl) {
@@ -1215,10 +1248,12 @@
             var m = parseInt(minutesSelect ? minutesSelect.value : 0, 10) || 0;
             tasksMins += (h * 60) + m;
         });
-        if (dayMins <= 0 || tasksMins !== dayMins) {
+        if (dayMins <= 0 || (isDayPunchedOut && tasksMins !== dayMins) || (!isDayPunchedOut && (tasksMins <= 0 || tasksMins > dayMins))) {
             e.preventDefault();
             e.stopImmediatePropagation();
-            show_toastr('Error', 'Total tasks duration must match the Total Day Time Duration.', 'error');
+            show_toastr('Error', isDayPunchedOut
+                ? 'Total tasks duration must match the Total Day Time Duration.'
+                : 'Total tasks duration must be between 1 minute and elapsed punch time.', 'error');
         }
     });
 

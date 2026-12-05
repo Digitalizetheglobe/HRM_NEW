@@ -47,20 +47,29 @@ class GeneralDailyTaskController extends Controller
         }
 
         $clockInFormatted = Carbon::parse($att->clock_in)->format('h:i A');
+        $clockInTs = strtotime($att->date . ' ' . substr($att->clock_in, 0, 5) . ':00');
         if (empty($att->clock_out) || $att->clock_out === '00:00:00') {
+            $isToday = $att->date === Carbon::today()->toDateString();
+            $elapsedMinutes = $isToday ? max((int) ((time() - $clockInTs) / 60), 1) : 0;
+            $entries = $this->loggedEntriesForDate($employeeId, $request->work_date);
+            $loggedMinutes = (int) array_sum(array_column($entries, 'minutes'));
+            $remainingMinutes = max($elapsedMinutes - $loggedMinutes, 0);
+
             return response()->json([
-                'found'     => true,
-                'punched_out' => false,
-                'clock_in'  => $clockInFormatted,
-                'clock_out' => null,
-                'hours'     => 0,
-                'minutes'   => 0,
-                'total_minutes' => 0,
-                'entries'   => $this->loggedEntriesForDate($employeeId, $request->work_date),
+                'found'             => true,
+                'punched_out'       => false,
+                'clock_in'          => $clockInFormatted,
+                'clock_out'         => null,
+                'hours'             => min(intdiv($elapsedMinutes, 60), 16),
+                'minutes'           => $elapsedMinutes % 60,
+                'total_minutes'     => $elapsedMinutes,
+                'logged_minutes'    => $loggedMinutes,
+                'remaining_minutes' => $remainingMinutes,
+                'overtime_minutes'  => max($loggedMinutes - $elapsedMinutes, 0),
+                'entries'           => $entries,
             ]);
         }
 
-        $clockInTs = strtotime($att->date . ' ' . substr($att->clock_in, 0, 5) . ':00');
         $clockOutTs = strtotime($att->date . ' ' . substr($att->clock_out, 0, 5) . ':00');
         if ($clockOutTs < $clockInTs) {
             $clockOutTs += 86400;
@@ -123,9 +132,10 @@ class GeneralDailyTaskController extends Controller
                 return redirect()->back()->withInput()->with('error', $msg);
             }
 
-            $attendanceMinutes = $this->workedMinutesForDate($employeeId, $request->work_date);
+            $attendanceInfo = $this->workedDurationInfoForDate($employeeId, $request->work_date);
+            $attendanceMinutes = $attendanceInfo['minutes'];
             if ($attendanceMinutes <= 0) {
-                $msg = __('Punch Out is required before adding a work update. Day duration comes from Punch In and Punch Out.');
+                $msg = __('Punch In is required before adding a work update.');
                 if ($request->ajax() || $request->wantsJson()) {
                     return response()->json(['message' => $msg], 422);
                 }
@@ -140,8 +150,14 @@ class GeneralDailyTaskController extends Controller
                 $tasksTotalMinutes += $m;
             }
 
-            if ($tasksTotalMinutes !== $attendanceMinutes) {
+            if ($attendanceInfo['punched_out'] && $tasksTotalMinutes !== $attendanceMinutes) {
                 return $this->workUpdateError($request, __('Total work duration (:tasks mins) must match the punch time (:day mins).', [
+                    'tasks' => $tasksTotalMinutes,
+                    'day'   => $attendanceMinutes,
+                ]));
+            }
+            if (!$attendanceInfo['punched_out'] && $tasksTotalMinutes > $attendanceMinutes) {
+                return $this->workUpdateError($request, __('Total work duration (:tasks mins) cannot exceed elapsed punch time (:day mins).', [
                     'tasks' => $tasksTotalMinutes,
                     'day'   => $attendanceMinutes,
                 ]));
@@ -402,7 +418,7 @@ class GeneralDailyTaskController extends Controller
         return redirect()->back()->with('success', 'General daily task deleted successfully.');
     }
 
-    private function workedMinutesForDate($employeeId, $workDate)
+    private function workedDurationInfoForDate($employeeId, $workDate): array
     {
         AttendanceEmployee::resolvePastSinglePunches();
 
@@ -411,19 +427,28 @@ class GeneralDailyTaskController extends Controller
             ->first();
 
         if (!$att || empty($att->clock_in) || $att->clock_in === '00:00:00') {
-            return 0;
-        }
-        if (empty($att->clock_out) || $att->clock_out === '00:00:00') {
-            return 0;
+            return ['minutes' => 0, 'punched_out' => false];
         }
 
         $clockInTs = strtotime($att->date . ' ' . substr($att->clock_in, 0, 5) . ':00');
+        if (empty($att->clock_out) || $att->clock_out === '00:00:00') {
+            if ($att->date === Carbon::today()->toDateString()) {
+                return ['minutes' => max((int) ((time() - $clockInTs) / 60), 1), 'punched_out' => false];
+            }
+            return ['minutes' => 0, 'punched_out' => false];
+        }
+
         $clockOutTs = strtotime($att->date . ' ' . substr($att->clock_out, 0, 5) . ':00');
         if ($clockOutTs < $clockInTs) {
             $clockOutTs += 86400;
         }
 
-        return (int) (max($clockOutTs - $clockInTs, 0) / 60);
+        return ['minutes' => (int) (max($clockOutTs - $clockInTs, 0) / 60), 'punched_out' => true];
+    }
+
+    private function workedMinutesForDate($employeeId, $workDate)
+    {
+        return $this->workedDurationInfoForDate($employeeId, $workDate)['minutes'];
     }
 
     private function canFileForAnotherEmployee()

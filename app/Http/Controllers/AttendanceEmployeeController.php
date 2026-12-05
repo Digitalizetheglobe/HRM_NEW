@@ -858,10 +858,13 @@ namespace App\Http\Controllers;
 
             // ================= PUNCH IN (Session 1) =================
             if (!$attendance) {
+                // Resolve any missed punch-outs first so yesterday's worked duration (5h or logged work update) is up to date
+                AttendanceEmployee::resolvePastSinglePunches();
+
                 // Skip previous-day work update requirement only on 2026-12-01
                 if ($date !== '2026-12-01') {
-                    // If employee punched in on a previous working day (last 30 days) and forgot to add work update,
-                    // require adding that day's work update before allowing today's Punch In.
+                    // If employee punched in on a previous working day (last 30 days) and has remaining unlogged time,
+                    // require completing that day's work update before allowing today's Punch In.
                     $recentPunchedAttendances = AttendanceEmployee::where('employee_id', $employeeId)
                         ->where('date', '<', $date)
                         ->where('date', '>=', Carbon::parse($date)->subDays(30)->toDateString())
@@ -872,18 +875,26 @@ namespace App\Http\Controllers;
 
                     foreach ($recentPunchedAttendances as $prevAtt) {
                         $prevDate = $prevAtt->date;
+                        if (empty($prevAtt->clock_out) || $prevAtt->clock_out === '00:00:00') {
+                            break;
+                        }
 
-                        $hasPrevProjectUpdate = \App\Models\ProjectDailyUpdate::where('employee_id', $employeeId)
-                            ->where('work_date', $prevDate)
-                            ->exists();
-                        $hasPrevGeneralTask = \App\Models\GeneralDailyTask::where('employee_id', $employeeId)
-                            ->where('work_date', $prevDate)
-                            ->exists();
+                        $prevInTs = strtotime($prevDate . ' ' . substr($prevAtt->clock_in, 0, 5) . ':00');
+                        $prevOutTs = strtotime($prevDate . ' ' . substr($prevAtt->clock_out, 0, 5) . ':00');
+                        if ($prevOutTs < $prevInTs) {
+                            $prevOutTs += 86400;
+                        }
+                        $prevWorkedMinutes = (int) (max($prevOutTs - $prevInTs, 0) / 60);
+                        $prevLoggedMinutes = AttendanceEmployee::loggedMinutesForEmployeeDate((int) $employeeId, $prevDate);
+                        $prevRemaining = max($prevWorkedMinutes - $prevLoggedMinutes, 0);
 
-                        if (!$hasPrevProjectUpdate && !$hasPrevGeneralTask) {
+                        if ($prevRemaining > 0) {
                             $prevLabel = ($prevDate === Carbon::parse($date)->subDay()->toDateString())
                                 ? 'yesterday (' . Carbon::parse($prevDate)->format('d M Y') . ')'
                                 : Carbon::parse($prevDate)->format('d M Y');
+                            $remH = intdiv($prevRemaining, 60);
+                            $remM = $prevRemaining % 60;
+                            $remLabel = ($remH > 0 ? $remH . 'h ' : '') . $remM . 'm';
                             $updatesUrl = route('projects.my_updates', [
                                 'start_date' => $prevDate,
                                 'end_date'   => $prevDate,
@@ -892,8 +903,10 @@ namespace App\Http\Controllers;
 
                             return response()->json([
                                 'success' => false,
-                                'message' => __('Please first add work update for :date before Punch In.', ['date' => $prevLabel])
-                                    . ' <a href="' . $updatesUrl . '" class="btn btn-sm btn-primary ms-2">' . __('Add Work Update') . '</a>'
+                                'message' => __('Please complete remaining work update (:remaining) for :date before Punch In.', [
+                                    'remaining' => $remLabel,
+                                    'date'      => $prevLabel,
+                                ]) . ' <a href="' . $updatesUrl . '" class="btn btn-sm btn-primary ms-2">' . __('Add Work Update') . '</a>'
                             ]);
                         }
 
@@ -993,9 +1006,26 @@ namespace App\Http\Controllers;
                     ]
                 );
 
+                $inTs = strtotime($date . ' ' . substr($attendance->clock_in, 0, 5) . ':00');
+                $outTs = strtotime($date . ' ' . substr($attendance->clock_out, 0, 5) . ':00');
+                if ($outTs < $inTs) {
+                    $outTs += 86400;
+                }
+                $todayWorkedMinutes = (int) (max($outTs - $inTs, 0) / 60);
+                $todayLoggedMinutes = AttendanceEmployee::loggedMinutesForEmployeeDate((int) $attendance->employee_id, $date);
+                $remainingMinutes = max($todayWorkedMinutes - $todayLoggedMinutes, 0);
+
                 return response()->json([
-                    'success' => true,
-                    'message' => 'Punch Out successful.'
+                    'success'           => true,
+                    'message'           => 'Punch Out successful.',
+                    'remaining_minutes' => $remainingMinutes,
+                    'redirect_url'      => $remainingMinutes > 0
+                        ? route('projects.my_updates', [
+                            'work_date'  => $date,
+                            'start_date' => $date,
+                            'end_date'   => $date,
+                        ])
+                        : null,
                 ]);
             }
 

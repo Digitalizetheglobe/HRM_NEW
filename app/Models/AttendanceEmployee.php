@@ -47,6 +47,21 @@ class AttendanceEmployee extends Model
      * Past days with Punch In and no Punch Out are saved as Half Day.
      * Weekday clock out is punch in plus 5 hours. Saturday is plus 3 hours.
      */
+    public static function loggedMinutesForEmployeeDate(int $employeeId, string $date): int
+    {
+        $projectMinutes = 0;
+        foreach (\App\Models\ProjectDailyUpdate::where('employee_id', $employeeId)->where('work_date', $date)->get(['hours_worked']) as $u) {
+            $projectMinutes += (int) round(((float) $u->hours_worked) * 60);
+        }
+
+        $generalMinutes = 0;
+        foreach (\App\Models\GeneralDailyTask::where('employee_id', $employeeId)->where('work_date', $date)->get(['duration']) as $t) {
+            $generalMinutes += (int) round(((float) $t->duration) * 60);
+        }
+
+        return $projectMinutes + $generalMinutes;
+    }
+
     public static function resolvePastSinglePunches()
     {
         $pastPunches = static::where('date', '<', \Carbon\Carbon::today()->format('Y-m-d'))
@@ -59,20 +74,16 @@ class AttendanceEmployee extends Model
 
         foreach ($pastPunches as $attendance) {
             $date = $attendance->date;
-            $dayOfWeek = \Carbon\Carbon::parse($date)->dayOfWeek;
-            $hoursToAdd = ($dayOfWeek == \Carbon\Carbon::SATURDAY) ? 3 : 5;
-            $clockOut = \Carbon\Carbon::parse($date . ' ' . $attendance->clock_in)->addHours($hoursToAdd)->format('H:i:s');
+            $loggedMinutes = static::loggedMinutesForEmployeeDate((int) $attendance->employee_id, $date);
+            // Missed Punch Out: Half Day; if work update <= 5h use 5h (300m), else match logged work update duration
+            $minutesToAdd = $loggedMinutes > 300 ? $loggedMinutes : 300;
+            $clockOut = \Carbon\Carbon::parse($date . ' ' . $attendance->clock_in)->addMinutes($minutesToAdd)->format('H:i:s');
 
             $attendance->clock_out = $clockOut;
             $attendance->status = self::STATUS_HALF_DAY;
 
             if (empty($attendance->status_reason)) {
-                $hasWorkUpdate = \App\Models\ProjectDailyUpdate::where('employee_id', $attendance->employee_id)
-                    ->where('work_date', $date)->exists()
-                    || \App\Models\GeneralDailyTask::where('employee_id', $attendance->employee_id)
-                    ->where('work_date', $date)->exists();
-
-                $attendance->status_reason = $hasWorkUpdate
+                $attendance->status_reason = $loggedMinutes > 0
                     ? 'Missed Punch Out'
                     : 'Missed Punch Out & No Work Update';
             }

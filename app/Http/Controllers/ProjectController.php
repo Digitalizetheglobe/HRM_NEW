@@ -399,10 +399,16 @@ class ProjectController extends Controller
                 ->get(['date', 'clock_in', 'clock_out']);
 
             foreach ($attendances as $att) {
-                if (empty($att->clock_in) || $att->clock_in === '00:00:00' || empty($att->clock_out) || $att->clock_out === '00:00:00') {
+                if (empty($att->clock_in) || $att->clock_in === '00:00:00') {
                     continue;
                 }
                 $clockInTs = strtotime($att->date . ' ' . substr($att->clock_in, 0, 5) . ':00');
+                if (empty($att->clock_out) || $att->clock_out === '00:00:00') {
+                    if ($att->date === \Carbon\Carbon::today()->toDateString()) {
+                        $totalAvailableMinutes += (int) (max(time() - $clockInTs, 0) / 60);
+                    }
+                    continue;
+                }
                 $clockOutTs = strtotime($att->date . ' ' . substr($att->clock_out, 0, 5) . ':00');
                 if ($clockOutTs < $clockInTs) {
                     $clockOutTs += 86400;
@@ -416,16 +422,15 @@ class ProjectController extends Controller
 
         $today = \Carbon\Carbon::today()->toDateString();
         $yesterday = \Carbon\Carbon::yesterday()->toDateString();
-        $punchedOutToday = false;
+        $punchedInToday = false;
         if ($employeeId) {
             $todayAttendance = \App\Models\AttendanceEmployee::where('employee_id', $employeeId)
                 ->where('date', $today)
                 ->first(['clock_in', 'clock_out']);
-            $punchedOutToday = $todayAttendance
-                && !empty($todayAttendance->clock_in) && $todayAttendance->clock_in !== '00:00:00'
-                && !empty($todayAttendance->clock_out) && $todayAttendance->clock_out !== '00:00:00';
+            $punchedInToday = $todayAttendance
+                && !empty($todayAttendance->clock_in) && $todayAttendance->clock_in !== '00:00:00';
         }
-        $maxWorkDate = $punchedOutToday ? $today : $yesterday;
+        $maxWorkDate = $punchedInToday ? $today : $yesterday;
         $requestedWorkDate = $request->input('work_date');
         $defaultWorkDate = ($requestedWorkDate && $requestedWorkDate <= $maxWorkDate) ? $requestedWorkDate : $maxWorkDate;
 
