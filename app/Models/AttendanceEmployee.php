@@ -74,9 +74,11 @@ class AttendanceEmployee extends Model
 
         foreach ($pastPunches as $attendance) {
             $date = $attendance->date;
+            $isSaturday = \Carbon\Carbon::parse($date)->dayOfWeek === \Carbon\Carbon::SATURDAY;
+            $defaultHalfDayMinutes = $isSaturday ? 180 : 300; // Saturday: 3h, Mon-Fri: 5h
             $loggedMinutes = static::loggedMinutesForEmployeeDate((int) $attendance->employee_id, $date);
-            // Missed Punch Out: Half Day; if work update <= 5h use 5h (300m), else match logged work update duration
-            $minutesToAdd = $loggedMinutes > 300 ? $loggedMinutes : 300;
+            // Missed Punch Out: Half Day; if work update <= default half-day hours use default, else match logged work update duration
+            $minutesToAdd = $loggedMinutes > $defaultHalfDayMinutes ? $loggedMinutes : $defaultHalfDayMinutes;
             $clockOut = \Carbon\Carbon::parse($date . ' ' . $attendance->clock_in)->addMinutes($minutesToAdd)->format('H:i:s');
 
             $attendance->clock_out = $clockOut;
