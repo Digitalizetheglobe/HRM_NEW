@@ -367,9 +367,13 @@ class ProjectController extends Controller
     public function myUpdates(Request $request)
     {
         $employeeId = \Auth::user()->employee->id ?? 0;
-        
-        $startDate = $request->input('start_date', \Carbon\Carbon::now()->format('Y-m-d'));
-        $endDate = $request->input('end_date', \Carbon\Carbon::now()->format('Y-m-d'));
+        $tz = \App\Models\Utility::getValByName('timezone') ?: config('app.timezone', 'Asia/Kolkata');
+        $now = \Carbon\Carbon::now($tz);
+        $today = $now->toDateString();
+        $yesterday = $now->copy()->subDay()->toDateString();
+
+        $startDate = $request->input('start_date', $today);
+        $endDate = $request->input('end_date', $today);
 
         $myProjects = \App\Models\Project::with('modules')->orderBy('project_name')->get()
             ->filter(function ($project) use ($employeeId) {
@@ -402,26 +406,24 @@ class ProjectController extends Controller
                 if (empty($att->clock_in) || $att->clock_in === '00:00:00') {
                     continue;
                 }
-                $clockInTs = strtotime($att->date . ' ' . substr($att->clock_in, 0, 5) . ':00');
+                $clockIn = \Carbon\Carbon::parse($att->date . ' ' . substr($att->clock_in, 0, 5) . ':00', $tz);
                 if (empty($att->clock_out) || $att->clock_out === '00:00:00') {
-                    if ($att->date === \Carbon\Carbon::today()->toDateString()) {
-                        $totalAvailableMinutes += (int) (max(time() - $clockInTs, 0) / 60);
+                    if ($att->date === $today) {
+                        $totalAvailableMinutes += (int) (max($now->timestamp - $clockIn->timestamp, 0) / 60);
                     }
                     continue;
                 }
-                $clockOutTs = strtotime($att->date . ' ' . substr($att->clock_out, 0, 5) . ':00');
-                if ($clockOutTs < $clockInTs) {
-                    $clockOutTs += 86400;
+                $clockOut = \Carbon\Carbon::parse($att->date . ' ' . substr($att->clock_out, 0, 5) . ':00', $tz);
+                if ($clockOut->timestamp < $clockIn->timestamp) {
+                    $clockOut->addDay();
                 }
-                $totalAvailableMinutes += (int) (max($clockOutTs - $clockInTs, 0) / 60);
+                $totalAvailableMinutes += (int) (max($clockOut->timestamp - $clockIn->timestamp, 0) / 60);
             }
         }
         $totalAvailableHours = $totalAvailableMinutes / 60;
         $loggedMinutes = (int) round(((float) $totalWorkingHours) * 60);
         $remainingHours = ($totalAvailableMinutes - $loggedMinutes) / 60;
 
-        $today = \Carbon\Carbon::today()->toDateString();
-        $yesterday = \Carbon\Carbon::yesterday()->toDateString();
         $punchedInToday = false;
         if ($employeeId) {
             $todayAttendance = \App\Models\AttendanceEmployee::where('employee_id', $employeeId)

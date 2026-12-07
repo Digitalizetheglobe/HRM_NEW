@@ -338,7 +338,7 @@ Route::middleware(['auth'])->group(function () {
 
 });
 
-Route::middleware(['auth'])->group(function () {
+Route::middleware(['auth', 'XSS'])->group(function () {
 
     // Route::resource('projects', ProjectController::class)->middleware(['auth', 'XSS']);
 

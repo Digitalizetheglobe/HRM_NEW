@@ -46,11 +46,13 @@ class GeneralDailyTaskController extends Controller
             ]);
         }
 
-        $clockInFormatted = Carbon::parse($att->clock_in)->format('h:i A');
-        $clockInTs = strtotime($att->date . ' ' . substr($att->clock_in, 0, 5) . ':00');
+        $tz = $this->companyTimezone();
+        $now = Carbon::now($tz);
+        $clockInFormatted = Carbon::parse($att->clock_in, $tz)->format('h:i A');
+        $clockIn = Carbon::parse($att->date . ' ' . substr($att->clock_in, 0, 5) . ':00', $tz);
         if (empty($att->clock_out) || $att->clock_out === '00:00:00') {
-            $isToday = $att->date === Carbon::today()->toDateString();
-            $elapsedMinutes = $isToday ? max((int) ((time() - $clockInTs) / 60), 1) : 0;
+            $isToday = $att->date === $now->toDateString();
+            $elapsedMinutes = $isToday ? max((int) (($now->timestamp - $clockIn->timestamp) / 60), 1) : 0;
             $entries = $this->loggedEntriesForDate($employeeId, $request->work_date);
             $loggedMinutes = (int) array_sum(array_column($entries, 'minutes'));
             $remainingMinutes = max($elapsedMinutes - $loggedMinutes, 0);
@@ -70,11 +72,11 @@ class GeneralDailyTaskController extends Controller
             ]);
         }
 
-        $clockOutTs = strtotime($att->date . ' ' . substr($att->clock_out, 0, 5) . ':00');
-        if ($clockOutTs < $clockInTs) {
-            $clockOutTs += 86400;
+        $clockOut = Carbon::parse($att->date . ' ' . substr($att->clock_out, 0, 5) . ':00', $tz);
+        if ($clockOut->timestamp < $clockIn->timestamp) {
+            $clockOut->addDay();
         }
-        $totalMinutes = (int) (max($clockOutTs - $clockInTs, 0) / 60);
+        $totalMinutes = (int) (max($clockOut->timestamp - $clockIn->timestamp, 0) / 60);
         $entries = $this->loggedEntriesForDate($employeeId, $request->work_date);
         $loggedMinutes = (int) array_sum(array_column($entries, 'minutes'));
         $remainingMinutes = max($totalMinutes - $loggedMinutes, 0);
@@ -124,7 +126,7 @@ class GeneralDailyTaskController extends Controller
                 'tasks.*.existing_source'  => 'nullable|in:project,other',
             ]);
 
-            if ($request->work_date > Carbon::today()->toDateString()) {
+            if ($request->work_date > Carbon::today($this->companyTimezone())->toDateString()) {
                 $msg = __('A future date is not allowed.');
                 if ($request->ajax() || $request->wantsJson()) {
                     return response()->json(['message' => $msg], 422);
@@ -430,20 +432,27 @@ class GeneralDailyTaskController extends Controller
             return ['minutes' => 0, 'punched_out' => false];
         }
 
-        $clockInTs = strtotime($att->date . ' ' . substr($att->clock_in, 0, 5) . ':00');
+        $tz = $this->companyTimezone();
+        $now = Carbon::now($tz);
+        $clockIn = Carbon::parse($att->date . ' ' . substr($att->clock_in, 0, 5) . ':00', $tz);
         if (empty($att->clock_out) || $att->clock_out === '00:00:00') {
-            if ($att->date === Carbon::today()->toDateString()) {
-                return ['minutes' => max((int) ((time() - $clockInTs) / 60), 1), 'punched_out' => false];
+            if ($att->date === $now->toDateString()) {
+                return ['minutes' => max((int) (($now->timestamp - $clockIn->timestamp) / 60), 1), 'punched_out' => false];
             }
             return ['minutes' => 0, 'punched_out' => false];
         }
 
-        $clockOutTs = strtotime($att->date . ' ' . substr($att->clock_out, 0, 5) . ':00');
-        if ($clockOutTs < $clockInTs) {
-            $clockOutTs += 86400;
+        $clockOut = Carbon::parse($att->date . ' ' . substr($att->clock_out, 0, 5) . ':00', $tz);
+        if ($clockOut->timestamp < $clockIn->timestamp) {
+            $clockOut->addDay();
         }
 
-        return ['minutes' => (int) (max($clockOutTs - $clockInTs, 0) / 60), 'punched_out' => true];
+        return ['minutes' => (int) (max($clockOut->timestamp - $clockIn->timestamp, 0) / 60), 'punched_out' => true];
+    }
+
+    private function companyTimezone(): string
+    {
+        return \App\Models\Utility::getValByName('timezone') ?: config('app.timezone', 'Asia/Kolkata');
     }
 
     private function workedMinutesForDate($employeeId, $workDate)
