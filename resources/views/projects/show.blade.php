@@ -316,9 +316,23 @@
                                     @php $moduleEmployees = $module->employees(); @endphp
                                     @if($moduleEmployees->count() > 0)
                                     <div class="hrm-avatar-group">
-                                        @foreach($moduleEmployees->take(4) as $employee)
-                                            @php $profilePath = !empty($employee->user->avatar) ? asset('storage/uploads/avatar/' . $employee->user->avatar) : asset('storage/uploads/avatar/avatar.png'); @endphp
-                                            <img alt="{{ $employee->name }}" data-bs-toggle="tooltip" title="{{ $employee->name }}" src="{{ $profilePath }}" class="hrm-avatar">
+                                        @php $modPalette = ['#1e3a8a', '#0f766e', '#6d28d9', '#b45309', '#be123c', '#0369a1']; @endphp
+                                        @foreach($moduleEmployees->take(4) as $mIdx => $employee)
+                                            @php
+                                                $empName = $employee->name ?: (optional($employee->user)->name ?? __('Unknown'));
+                                                $empParts = preg_split('/\s+/', trim($empName));
+                                                $empInitials = strtoupper(substr($empParts[0] ?? 'U', 0, 1) . substr($empParts[count($empParts) - 1] ?? '', 0, 1));
+                                                if (strlen($empInitials) < 2) { $empInitials = strtoupper(substr($empName, 0, 2)); }
+                                                $empAvatar = optional($employee->user)->avatar;
+                                                $empHasAvatar = !empty($empAvatar)
+                                                    && $empAvatar !== 'avatar.png'
+                                                    && (file_exists(public_path('storage/uploads/avatar/' . $empAvatar)) || file_exists(storage_path('app/public/uploads/avatar/' . $empAvatar)));
+                                            @endphp
+                                            @if($empHasAvatar)
+                                                <img alt="{{ $empName }}" data-bs-toggle="tooltip" title="{{ $empName }}" src="{{ asset('storage/uploads/avatar/' . $empAvatar) }}" class="hrm-avatar" style="object-fit:cover;">
+                                            @else
+                                                <span data-bs-toggle="tooltip" title="{{ $empName }}" class="hrm-avatar" style="background:{{ $modPalette[$mIdx % count($modPalette)] }}; color:#fff; display:inline-flex; align-items:center; justify-content:center; font-size:0.68rem; font-weight:800;">{{ $empInitials }}</span>
+                                            @endif
                                         @endforeach
                                         @if($moduleEmployees->count() > 4)
                                             <span style="width:30px;height:30px;border-radius:50%;background:#e0e7ff;color:#3730a3;display:flex;align-items:center;justify-content:center;font-size:0.7rem;font-weight:800;border:2px solid #fff;margin-left:-8px;">+{{ $moduleEmployees->count()-4 }}</span>
@@ -551,6 +565,92 @@
 
         {{-- Right Column --}}
         <div class="col-xl-4">
+            {{-- Project Team --}}
+            @php
+                $teamList = collect();
+                if (!empty($teamLead)) {
+                    $teamList->push(['emp' => $teamLead, 'is_lead' => true]);
+                }
+                foreach (($teamMembers ?? collect()) as $member) {
+                    if (!empty($teamLead) && (int)$member->id === (int)$teamLead->id) {
+                        continue;
+                    }
+                    $teamList->push(['emp' => $member, 'is_lead' => false]);
+                }
+                $teamPalette = ['#1e3a8a', '#0f766e', '#6d28d9', '#b45309', '#be123c', '#0369a1'];
+            @endphp
+            <div class="hrm-section-card" style="margin-bottom: 20px;">
+                <div class="hrm-section-hdr">
+                    <h5><i class="ti ti-users"></i> {{ __('Project Team') }}</h5>
+                    <span style="background:#f1f5f9; color:#475569; border-radius:8px; padding:3px 10px; font-size:0.75rem; font-weight:700;">
+                        {{ $teamList->count() }} {{ \Illuminate\Support\Str::plural('Member', $teamList->count()) }}
+                    </span>
+                </div>
+                <div style="padding: 14px 18px;">
+                    @if($teamList->count() > 0)
+                        <div style="display:flex; flex-direction:column; gap:10px;">
+                            @foreach($teamList as $idx => $item)
+                                @php
+                                    $member = $item['emp'];
+                                    $isLead = $item['is_lead'];
+                                    $fullName = $member->name ?: (optional($member->user)->name ?? __('Unknown'));
+                                    $parts = preg_split('/\s+/', trim($fullName));
+                                    $initials = strtoupper(substr($parts[0] ?? 'U', 0, 1) . substr($parts[count($parts) - 1] ?? '', 0, 1));
+                                    if (strlen($initials) < 2) { $initials = strtoupper(substr($fullName, 0, 2)); }
+                                    $bg = $isLead ? '#6d28d9' : $teamPalette[$idx % count($teamPalette)];
+                                    $roleLine = collect([
+                                        optional($member->designation)->name,
+                                        optional($member->department)->name,
+                                    ])->filter()->implode(' · ');
+                                    $memberModCount = $project->modules->filter(function($mod) use ($member) {
+                                        return in_array((string)$member->id, array_map('strval', (array)($mod->employee_ids ?? [])), true);
+                                    })->count();
+                                    $memberAvatar = optional($member->user)->avatar;
+                                    $memberHasAvatar = !empty($memberAvatar)
+                                        && $memberAvatar !== 'avatar.png'
+                                        && (file_exists(public_path('storage/uploads/avatar/' . $memberAvatar)) || file_exists(storage_path('app/public/uploads/avatar/' . $memberAvatar)));
+                                @endphp
+                                <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; padding:10px 12px; border-radius:12px; background:{{ $isLead ? '#faf5ff' : '#f8fafc' }}; border:1px solid {{ $isLead ? '#e9d5ff' : '#f1f5f9' }};">
+                                    <div style="display:flex; align-items:center; gap:10px; min-width:0;">
+                                        @if($memberHasAvatar)
+                                            <img src="{{ asset('storage/uploads/avatar/' . $memberAvatar) }}" alt="{{ $fullName }}" style="width:36px; height:36px; border-radius:50%; object-fit:cover; border:2px solid {{ $isLead ? '#c4b5fd' : '#e2e8f0' }}; flex-shrink:0;">
+                                        @else
+                                            <div style="width:36px; height:36px; border-radius:50%; background:{{ $bg }}; color:#fff; display:flex; align-items:center; justify-content:center; font-size:0.75rem; font-weight:800; flex-shrink:0;">
+                                                {{ $initials }}
+                                            </div>
+                                        @endif
+                                        <div style="min-width:0;">
+                                            <div style="font-size:0.84rem; font-weight:700; color:#0f172a; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
+                                                {{ $fullName }}
+                                            </div>
+                                            <div style="font-size:0.72rem; color:#64748b; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
+                                                {{ $roleLine ?: __('Team Member') }}
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div style="display:flex; flex-direction:column; align-items:flex-end; gap:3px; flex-shrink:0;">
+                                        @if($isLead)
+                                            <span style="background:#ede9fe; color:#5b21b6; border-radius:6px; padding:2px 8px; font-size:0.68rem; font-weight:700; white-space:nowrap;">
+                                                <i class="ti ti-crown"></i> {{ __('Team Lead') }}
+                                            </span>
+                                        @endif
+                                        @if($memberModCount > 0)
+                                            <span style="background:#e0e7ff; color:#3730a3; border-radius:6px; padding:1px 7px; font-size:0.67rem; font-weight:700; white-space:nowrap;">
+                                                {{ $memberModCount }} {{ \Illuminate\Support\Str::plural('module', $memberModCount) }}
+                                            </span>
+                                        @endif
+                                    </div>
+                                </div>
+                            @endforeach
+                        </div>
+                    @else
+                        <p style="color:#94a3b8; text-align:center; padding: 20px 0; font-size:0.84rem; margin:0;">
+                            {{ __('No team members assigned yet.') }}
+                        </p>
+                    @endif
+                </div>
+            </div>
+
             <div class="hrm-section-card" style="position: sticky; top: 20px;">
                 <div class="hrm-section-hdr">
                     <h5><i class="ti ti-activity"></i> {{ __('Recent Activities') }}</h5>

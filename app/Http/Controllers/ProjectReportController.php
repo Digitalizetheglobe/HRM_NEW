@@ -11,18 +11,159 @@ use Illuminate\Support\Facades\Auth;
 
 class ProjectReportController extends Controller
 {
-    public function index()
+    public function index(Request $request)
     {
         if (Auth::user()->type != 'company' && !Auth::user()->isTester()) {
             abort(403);
         }
 
-        $projects = Project::with(['modules', 'dailyUpdates'])->get();
-        $employees = Employee::whereHas('dailyUpdates')->with(['dailyUpdates' => function($q) {
-            $q->where('status', 'approved');
-        }])->get();
+        $startDate = $request->input('start_date');
+        $endDate = $request->input('end_date');
+        $selectedProjectId = $request->input('project_id');
+        $selectedHealth = $request->input('health');
+        $selectedStatus = $request->input('status');
+        $selectedLeadId = $request->input('lead_id');
+        $activeTab = $request->input('tab') === 'employees' ? 'employees' : 'projects';
 
-        return view('reports.project_reports', compact('projects', 'employees'));
+        $allProjectsList = Project::orderBy('project_name')->get(['id', 'project_name', 'project_lead']);
+        $leadIds = $allProjectsList->pluck('project_lead')->filter()->unique()->values();
+        $teamLeads = Employee::whereIn('id', $leadIds)->orderBy('name')->get(['id', 'name', 'last_name'])->keyBy('id');
+
+        $projectsQuery = Project::with(['modules', 'dailyUpdates' => function ($q) use ($startDate, $endDate) {
+            if ($startDate && $endDate) {
+                $q->whereBetween('work_date', [$startDate, $endDate]);
+            } elseif ($startDate) {
+                $q->where('work_date', '>=', $startDate);
+            } elseif ($endDate) {
+                $q->where('work_date', '<=', $endDate);
+            }
+        }])->orderBy('project_name');
+
+        if ($selectedProjectId) {
+            $projectsQuery->where('id', $selectedProjectId);
+        }
+        if ($selectedStatus) {
+            $projectsQuery->where('status', $selectedStatus);
+        }
+        if ($selectedLeadId) {
+            $projectsQuery->where('project_lead', $selectedLeadId);
+        }
+
+        $projects = $projectsQuery->get();
+
+        if ($selectedHealth) {
+            $projects = $projects->filter(function ($p) use ($selectedHealth) {
+                return $p->project_health === $selectedHealth;
+            })->values();
+        }
+
+        $projects->each(function ($project) use ($teamLeads) {
+            $approved = $project->dailyUpdates->where('status', 'approved');
+            $pending = $project->dailyUpdates->where('status', 'pending');
+            $project->period_approved_hours = round((float) $approved->sum('hours_worked'), 2);
+            $project->period_pending_hours = round((float) $pending->sum('hours_worked'), 2);
+            $project->period_updates_count = $project->dailyUpdates->count();
+            $project->lead_name = $project->project_lead && isset($teamLeads[$project->project_lead])
+                ? $teamLeads[$project->project_lead]->name
+                : null;
+        });
+
+        if ($request->input('export') === 'csv' && $activeTab === 'projects') {
+            $fileName = 'project_reports_' . date('Y-m-d') . '.csv';
+            $headers = [
+                'Content-Type'        => 'text/csv; charset=UTF-8',
+                'Content-Disposition' => 'attachment; filename="' . $fileName . '"',
+            ];
+
+            return response()->streamDownload(function () use ($projects) {
+                $handle = fopen('php://output', 'w');
+                fwrite($handle, "\xEF\xBB\xBF");
+                fputcsv($handle, [
+                    'Project', 'Client', 'Team Lead', 'Priority', 'Health',
+                    'Start Date', 'Deadline', 'Modules', 'Progress (%)',
+                    'Logged Hours (Approved)', 'Pending Hours', 'Total Actual Hours',
+                ]);
+                foreach ($projects as $project) {
+                    fputcsv($handle, [
+                        $project->project_name,
+                        $project->client_name,
+                        $project->lead_name ?? '-',
+                        $project->project_priority ?? '-',
+                        $project->project_health,
+                        $project->project_startdate ?: '-',
+                        $project->project_enddate ?: '-',
+                        $project->modules->count(),
+                        (int) ($project->project_progress ?? 0),
+                        number_format($project->period_approved_hours, 2, '.', ''),
+                        number_format($project->period_pending_hours, 2, '.', ''),
+                        number_format((float) ($project->actual_hours ?? 0), 2, '.', ''),
+                    ]);
+                }
+                fclose($handle);
+            }, $fileName, $headers);
+        }
+
+        $filteredProjectIds = $projects->pluck('id')->all();
+
+        $updatesFilter = function ($q) use ($startDate, $endDate, $filteredProjectIds, $selectedProjectId, $selectedHealth, $selectedStatus, $selectedLeadId) {
+            if ($startDate && $endDate) {
+                $q->whereBetween('work_date', [$startDate, $endDate]);
+            } elseif ($startDate) {
+                $q->where('work_date', '>=', $startDate);
+            } elseif ($endDate) {
+                $q->where('work_date', '<=', $endDate);
+            }
+            if ($selectedProjectId || $selectedHealth || $selectedStatus || $selectedLeadId) {
+                $q->whereIn('project_id', $filteredProjectIds ?: [-1]);
+            }
+        };
+
+        $employees = Employee::notTerminated()
+            ->whereHas('dailyUpdates', $updatesFilter)
+            ->with(['dailyUpdates' => function ($q) use ($updatesFilter) {
+                $updatesFilter($q);
+                $q->with('project');
+            }])
+            ->orderBy('name')
+            ->get();
+
+        if ($request->input('export') === 'csv' && $activeTab === 'employees') {
+            $fileName = 'employee_project_reports_' . date('Y-m-d') . '.csv';
+            $headers = [
+                'Content-Type'        => 'text/csv; charset=UTF-8',
+                'Content-Disposition' => 'attachment; filename="' . $fileName . '"',
+            ];
+
+            return response()->streamDownload(function () use ($employees) {
+                $handle = fopen('php://output', 'w');
+                fwrite($handle, "\xEF\xBB\xBF");
+                fputcsv($handle, [
+                    'Employee', 'Projects Worked', 'Approved Updates', 'Pending Updates',
+                    'Approved Hours', 'Pending Hours', 'Latest Update',
+                ]);
+                foreach ($employees as $employee) {
+                    $approved = $employee->dailyUpdates->where('status', 'approved');
+                    $pending = $employee->dailyUpdates->where('status', 'pending');
+                    $workedProjects = $employee->dailyUpdates->pluck('project.project_name')->filter()->unique()->implode(', ');
+                    $latest = $employee->dailyUpdates->sortByDesc('work_date')->first();
+                    fputcsv($handle, [
+                        $employee->name,
+                        $workedProjects ?: '-',
+                        $approved->count(),
+                        $pending->count(),
+                        number_format((float) $approved->sum('hours_worked'), 2, '.', ''),
+                        number_format((float) $pending->sum('hours_worked'), 2, '.', ''),
+                        $latest ? $latest->work_date : '-',
+                    ]);
+                }
+                fclose($handle);
+            }, $fileName, $headers);
+        }
+
+        return view('reports.project_reports', compact(
+            'projects', 'employees', 'allProjectsList', 'teamLeads',
+            'startDate', 'endDate', 'selectedProjectId', 'selectedHealth', 'selectedStatus', 'selectedLeadId', 'activeTab'
+        ));
     }
 
     public function employeeDailyReports(Request $request)

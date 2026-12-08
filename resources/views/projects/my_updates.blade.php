@@ -827,12 +827,12 @@
         var selected = selectedModuleId ? String(selectedModuleId) : '';
         if (!projectSelect.value) {
             moduleSelect.innerHTML = '<option value="">{{ __('Select project first') }}</option>';
-            moduleSelect.required = false;
+            moduleSelect.required = true;
             return;
         }
         if (!modules.length && !selected) {
-            moduleSelect.innerHTML = '<option value="">{{ __('No module') }}</option>';
-            moduleSelect.required = false;
+            moduleSelect.innerHTML = '<option value="">{{ __('No module assigned (required)') }}</option>';
+            moduleSelect.required = true;
             return;
         }
         var html = modules.length === 1 && !selected ? '' : '<option value="">{{ __('Select Module') }}</option>';

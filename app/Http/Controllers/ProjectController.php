@@ -79,16 +79,17 @@ class ProjectController extends Controller
         return $filtered;
     }
     
-    public function index()
+    public function index(Request $request)
     {
-        $projects = Project::all();
-        
-        // Preload all needed departments, employees, and site heads
+        $allProjects = Project::orderBy('project_name')->get();
+
+        // Preload filter dropdown options from all projects
         $departmentIds = [];
         $employeeIds = [];
         $siteHeadIds = [];
-        
-        foreach ($projects as $project) {
+        $allTypes = [];
+
+        foreach ($allProjects as $project) {
             if (is_array($project->assigned_data)) {
                 foreach ($project->assigned_data as $assignment) {
                     if (!empty($assignment['department_id'])) {
@@ -99,24 +100,74 @@ class ProjectController extends Controller
                     }
                 }
             }
-            
-            // Get site head IDs - ensure this is properly formatted
             if ($project->site_heads && is_array($project->site_heads)) {
                 $siteHeadIds = array_merge($siteHeadIds, $project->site_heads);
             }
+            foreach (array_filter(array_map('trim', explode(',', (string) $project->project_type))) as $t) {
+                $allTypes[$t] = $t;
+            }
         }
-        
-        // Get unique IDs
+        ksort($allTypes);
+
         $departmentIds = array_unique($departmentIds);
         $employeeIds = array_unique($employeeIds);
         $siteHeadIds = array_unique($siteHeadIds);
-        
+        $leadIds = $allProjects->pluck('project_lead')->filter()->unique()->values()->all();
+
         // Preload data
         $departments = Department::whereIn('id', $departmentIds)->get()->keyBy('id');
-        $employees = $this->activeEmployees()->with('user')->whereIn('id', $employeeIds)->get()->keyBy('id');
+        $employees = $this->activeEmployees()->with('user')->whereIn('id', $employeeIds)->orderBy('name')->get()->keyBy('id');
         $siteHeads = $this->activeEmployees()->with('user')->whereIn('id', $siteHeadIds)->get()->keyBy('id');
-        
-        return view('projects.index', compact('projects', 'departments', 'employees', 'siteHeads'));
+        $teamLeads = Employee::with('user')->whereIn('id', $leadIds)->orderBy('name')->get()->keyBy('id');
+
+        // Apply filters
+        $selectedHealth = $request->input('health');
+        $selectedType = $request->input('type');
+        $selectedLeadId = $request->input('lead_id');
+        $selectedEmployeeId = $request->input('employee_id');
+        $startDate = $request->input('start_date');
+        $endDate = $request->input('end_date');
+
+        $projects = $allProjects->filter(function ($project) use (
+            $selectedHealth, $selectedType, $selectedLeadId, $selectedEmployeeId, $startDate, $endDate
+        ) {
+            if ($selectedHealth && $project->project_health !== $selectedHealth) {
+                return false;
+            }
+            if ($selectedType) {
+                $types = array_map('trim', explode(',', (string) $project->project_type));
+                if (!in_array($selectedType, $types, true)) {
+                    return false;
+                }
+            }
+            if ($selectedLeadId && (string) $project->project_lead !== (string) $selectedLeadId) {
+                return false;
+            }
+            if ($selectedEmployeeId) {
+                $isLead = (string) $project->project_lead === (string) $selectedEmployeeId;
+                if (!$isLead && !$this->employeeIsAssigned($project, $selectedEmployeeId)) {
+                    return false;
+                }
+            }
+            if ($startDate) {
+                $pStart = $project->project_startdate;
+                if (empty($pStart) || str_starts_with($pStart, '0000') || $pStart < $startDate) {
+                    return false;
+                }
+            }
+            if ($endDate) {
+                $pEnd = $project->project_enddate;
+                if (empty($pEnd) || str_starts_with($pEnd, '0000') || $pEnd > $endDate) {
+                    return false;
+                }
+            }
+            return true;
+        })->values();
+
+        return view('projects.index', compact(
+            'projects', 'allProjects', 'departments', 'employees', 'siteHeads', 'teamLeads', 'allTypes',
+            'selectedHealth', 'selectedType', 'selectedLeadId', 'selectedEmployeeId', 'startDate', 'endDate'
+        ));
     }
 
     public function show(Project $project)
@@ -132,7 +183,36 @@ class ProjectController extends Controller
         
         $project->load(['modules', 'dailyUpdates.employee', 'dailyUpdates.module', 'delays.creator', 'documents.uploader', 'screenshots.uploader', 'activities.creator']);
 
-        return view('projects.show', compact('project'));
+        $assignedIds = [];
+        foreach ((array) ($project->assigned_data ?? []) as $assignment) {
+            if (!is_array($assignment)) {
+                continue;
+            }
+            foreach ((array) ($assignment['employee_ids'] ?? []) as $eid) {
+                if ($eid !== null && $eid !== '') {
+                    $assignedIds[] = (int) $eid;
+                }
+            }
+            foreach ((array) ($assignment['employees'] ?? []) as $empItem) {
+                if (is_array($empItem) && !empty($empItem['id'])) {
+                    $assignedIds[] = (int) $empItem['id'];
+                }
+            }
+        }
+        $assignedIds = array_values(array_unique($assignedIds));
+
+        $teamLead = $project->project_lead
+            ? Employee::with(['user', 'department', 'designation'])->find($project->project_lead)
+            : null;
+
+        $teamMembers = !empty($assignedIds)
+            ? Employee::with(['user', 'department', 'designation'])
+                ->whereIn('id', $assignedIds)
+                ->orderBy('name')
+                ->get()
+            : collect();
+
+        return view('projects.show', compact('project', 'teamLead', 'teamMembers'));
     }
 
     public function updateShareSettings(Request $request, Project $project)

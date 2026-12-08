@@ -208,16 +208,22 @@ class GeneralDailyTaskController extends Controller
                         return $this->workUpdateError($request, __('Work #:num needs a description of the project work.', ['num' => $idx + 1]));
                     }
                     $moduleId = (int) ($t['module_id'] ?? 0);
-                    $assignedModules = $project->modules->filter(function ($module) use ($employeeId) {
-                        return $this->moduleAssignedToEmployee($module, $employeeId);
-                    });
-                    if ($assignedModules->isNotEmpty()) {
+                    if ($existing && $existing->status === 'approved') {
+                        $moduleId = $existing->module_id;
+                    } else {
+                        $assignedModules = $project->modules->filter(function ($module) use ($employeeId) {
+                            return $this->moduleAssignedToEmployee($module, $employeeId);
+                        });
+                        if ($assignedModules->isEmpty()) {
+                            return $this->workUpdateError($request, __('Work #:num cannot be submitted because no module is assigned to you in :project.', [
+                                'num' => $idx + 1,
+                                'project' => $project->project_name,
+                            ]));
+                        }
                         $module = $assignedModules->firstWhere('id', $moduleId);
                         if (!$module) {
                             return $this->workUpdateError($request, __('Work #:num needs a module assigned to you.', ['num' => $idx + 1]));
                         }
-                    } else {
-                        $moduleId = null;
                     }
                     $prepared[] = [
                         'kind' => 'project',
