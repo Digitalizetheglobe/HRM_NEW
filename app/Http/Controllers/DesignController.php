@@ -33,6 +33,9 @@ class DesignController extends Controller
             $employeeId = $user->employee->id ?? null;
             $projects = $employeeId
                 ? Project::all()->filter(function ($project) use ($employeeId) {
+                    if ((string) $project->project_lead === (string) $employeeId) {
+                        return true;
+                    }
                     foreach ($project->assigned_data ?? [] as $assignment) {
                         if (isset($assignment['employee_ids']) && in_array($employeeId, (array)$assignment['employee_ids'])) {
                             return true;
@@ -90,6 +93,9 @@ class DesignController extends Controller
             $employeeId = $user->employee->id ?? null;
             $projects = $employeeId
                 ? Project::all()->filter(function ($project) use ($employeeId) {
+                    if ((string) $project->project_lead === (string) $employeeId) {
+                        return true;
+                    }
                     foreach ($project->assigned_data ?? [] as $assignment) {
                         if (isset($assignment['employee_ids']) && in_array($employeeId, (array)$assignment['employee_ids'])) {
                             return true;

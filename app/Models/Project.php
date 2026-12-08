@@ -68,7 +68,9 @@ class Project extends Model
     public function scopeAssignedToEmployee($query, $employeeId)
     {
         return $query->where(function($q) use ($employeeId) {
-            $q->whereJsonContains('assigned_data', [['employee_ids' => [(string)$employeeId]]])
+            $q->where('project_lead', $employeeId)
+              ->orWhere('project_lead', (string)$employeeId)
+              ->orWhereJsonContains('assigned_data', [['employee_ids' => [(string)$employeeId]]])
               ->orWhereJsonContains('assigned_data', [['employee_ids' => [$employeeId]]])
               ->orWhereJsonContains('assigned_data', ['employee_ids' => (string)$employeeId])
               ->orWhereJsonContains('assigned_data', ['employee_ids' => $employeeId]);

@@ -430,7 +430,9 @@ class HomeController extends Controller
                     ->count();
 
                 $assignedProjects = Project::where(function($q) use ($emp) {
-                    $q->whereJsonContains('assigned_data', [['employee_ids' => [(string)$emp->id]]])
+                    $q->where('project_lead', $emp->id)
+                      ->orWhere('project_lead', (string)$emp->id)
+                      ->orWhereJsonContains('assigned_data', [['employee_ids' => [(string)$emp->id]]])
                       ->orWhereJsonContains('assigned_data', [['employee_ids' => [$emp->id]]])
                       ->orWhereJsonContains('assigned_data', ['employee_ids' => (string)$emp->id])
                       ->orWhereJsonContains('assigned_data', ['employee_ids' => $emp->id]);

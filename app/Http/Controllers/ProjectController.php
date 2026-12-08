@@ -123,7 +123,8 @@ class ProjectController extends Controller
     {
         if (\Auth::user()->type == 'employee') {
             $employeeId = \Auth::user()->employee->id ?? 0;
-            $isAssigned = $this->employeeIsAssigned($project, $employeeId);
+            $isAssigned = (string) $project->project_lead === (string) $employeeId
+                || $this->employeeIsAssigned($project, $employeeId);
             if (!$isAssigned && !\Auth::user()->can('Create Employee') && !\Auth::user()->isTester()) {
                 return redirect()->back()->with('error', 'Permission denied.');
             }
@@ -155,15 +156,23 @@ class ProjectController extends Controller
     public function myProjects()
     {
         $employeeId = \Auth::user()->employee->id ?? 0;
-        
-        $projects = Project::where(function($q) use ($employeeId) {
-            $q->whereJsonContains('assigned_data', [['employee_ids' => [(string)$employeeId]]])
-              ->orWhereJsonContains('assigned_data', [['employee_ids' => [$employeeId]]])
-              ->orWhereJsonContains('assigned_data', ['employee_ids' => (string)$employeeId])
-              ->orWhereJsonContains('assigned_data', ['employee_ids' => $employeeId]);
-        })->get();
-        
-        return view('projects.my_projects', compact('projects'));
+
+        $allProjects = Project::orderBy('project_name')->get();
+
+        $leadProjects = $allProjects->filter(function ($project) use ($employeeId) {
+            return (string) $project->project_lead === (string) $employeeId;
+        })->values();
+
+        $leadProjectIds = $leadProjects->pluck('id')->all();
+
+        $assignedProjects = $allProjects->filter(function ($project) use ($employeeId, $leadProjectIds) {
+            return !in_array($project->id, $leadProjectIds, true)
+                && $this->employeeIsAssigned($project, $employeeId);
+        })->values();
+
+        $projects = $leadProjects->concat($assignedProjects)->values();
+
+        return view('projects.my_projects', compact('projects', 'leadProjects', 'assignedProjects'));
     }
 
     private function ensureProjectLinksTableExists(): void

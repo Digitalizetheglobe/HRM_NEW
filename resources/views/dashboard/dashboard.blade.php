@@ -834,42 +834,68 @@
                                 </div>
                                 <div class="card-body p-0" style="height: 325px; overflow-y: auto; overflow-x: hidden;">
                                     <div class="list-group list-group-flush">
-                                        @forelse ($assignedProjects ?? [] as $project)
-                                            @php
-                                                // Find modules assigned to this employee in the project
-                                                $empModules = collect($project->modules)->filter(function($module) use ($emp) {
-                                                    return in_array((string)$emp->id, $module->employee_ids ?? []);
-                                                });
-                                                $moduleNames = $empModules->pluck('module_name')->toArray();
-                                                $modulesText = count($moduleNames) > 0 ? implode(', ', $moduleNames) : __('No specific tasks assigned');
-                                                
-                                                if($project->status == 'completed') {
-                                                    $statusClass = 'badge-modern-success';
-                                                    $statusText = 'Completed';
-                                                } elseif($project->status == 'on_hold') {
-                                                    $statusClass = 'badge-modern-warning';
-                                                    $statusText = 'On Hold';
-                                                } else {
-                                                    $statusClass = 'badge-modern-primary';
-                                                    $statusText = 'In Progress';
-                                                }
-                                            @endphp
-                                            <a href="{{ route('projects.show', $project->id) }}" class="modern-list-item">
-                                                <div class="modern-list-icon">
-                                                    <i class="ti ti-briefcase"></i>
-                                                </div>
-                                                <div class="flex-grow-1 overflow-hidden pe-3">
-                                                    <h6 class="mb-1 text-dark fw-bold text-truncate" style="font-size: 14px;">{{ $project->project_name }}</h6>
-                                                    <p class="text-muted mb-0 text-truncate" style="font-size: 12px; margin-bottom:0;">
-                                                        <span class="{{ $statusClass }} me-1" style="white-space: nowrap; flex-shrink: 0;">{{ $statusText }}</span>
-                                                        <i class="ti ti-calendar ms-1 me-1"></i> {{ \Carbon\Carbon::parse($project->project_startdate)->format('d M') }} - {{ \Carbon\Carbon::parse($project->project_enddate)->format('d M Y') }}
-                                                        <span class="ms-2"><i class="ti ti-list-check me-1"></i> {{ $modulesText }}</span>
-                                                    </p>
-                                                </div>
-                                                <div class="flex-shrink-0">
-                                                    <i class="ti ti-chevron-right modern-list-chevron"></i>
-                                                </div>
-                                            </a>
+                                        @php
+                                            $allEmpProjects = collect($assignedProjects ?? []);
+                                            $dashLeadProjects = $allEmpProjects->filter(function($p) use ($emp) {
+                                                return isset($emp) && (string)$p->project_lead === (string)$emp->id;
+                                            })->values();
+                                            $dashLeadIds = $dashLeadProjects->pluck('id')->all();
+                                            $dashAssignedProjects = $allEmpProjects->filter(function($p) use ($dashLeadIds) {
+                                                return !in_array($p->id, $dashLeadIds, true);
+                                            })->values();
+                                            $projectGroups = [];
+                                            if ($dashLeadProjects->count() > 0) {
+                                                $projectGroups[] = ['label' => __('Team Lead Projects'), 'badge' => __('Team Lead'), 'badgeStyle' => 'background:#ede9fe;color:#5b21b6;', 'icon' => 'ti-crown', 'items' => $dashLeadProjects];
+                                            }
+                                            if ($dashAssignedProjects->count() > 0) {
+                                                $projectGroups[] = ['label' => __('Assigned Projects'), 'badge' => __('Assigned'), 'badgeStyle' => 'background:#eff6ff;color:#1d4ed8;', 'icon' => 'ti-briefcase', 'items' => $dashAssignedProjects];
+                                            }
+                                        @endphp
+                                        @forelse ($projectGroups as $group)
+                                            <div class="px-3 py-2 d-flex align-items-center justify-content-between" style="background:#f8fafc; border-bottom:1px solid #e2e8f0; font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:0.04em; color:#475569;">
+                                                <span><i class="ti {{ $group['icon'] }} me-1"></i>{{ $group['label'] }}</span>
+                                                <span style="{{ $group['badgeStyle'] }} border-radius:999px; padding:1px 8px; font-size:10px;">{{ $group['items']->count() }}</span>
+                                            </div>
+                                            @foreach ($group['items'] as $project)
+                                                @php
+                                                    // Find modules assigned to this employee in the project
+                                                    $empModules = collect($project->modules)->filter(function($module) use ($emp) {
+                                                        return in_array((string)$emp->id, $module->employee_ids ?? []);
+                                                    });
+                                                    $moduleNames = $empModules->pluck('module_name')->toArray();
+                                                    $modulesText = count($moduleNames) > 0 ? implode(', ', $moduleNames) : __('No specific tasks assigned');
+                                                    
+                                                    if($project->status == 'completed') {
+                                                        $statusClass = 'badge-modern-success';
+                                                        $statusText = 'Completed';
+                                                    } elseif($project->status == 'on_hold') {
+                                                        $statusClass = 'badge-modern-warning';
+                                                        $statusText = 'On Hold';
+                                                    } else {
+                                                        $statusClass = 'badge-modern-primary';
+                                                        $statusText = 'In Progress';
+                                                    }
+                                                @endphp
+                                                <a href="{{ route('projects.show', $project->id) }}" class="modern-list-item">
+                                                    <div class="modern-list-icon">
+                                                        <i class="ti {{ $group['icon'] }}"></i>
+                                                    </div>
+                                                    <div class="flex-grow-1 overflow-hidden pe-3">
+                                                        <div class="d-flex align-items-center gap-2 mb-1">
+                                                            <h6 class="mb-0 text-dark fw-bold text-truncate" style="font-size: 14px;">{{ $project->project_name }}</h6>
+                                                            <span style="{{ $group['badgeStyle'] }} border-radius:6px; padding:1px 7px; font-size:10px; font-weight:700; white-space:nowrap; flex-shrink:0;">{{ $group['badge'] }}</span>
+                                                        </div>
+                                                        <p class="text-muted mb-0 text-truncate" style="font-size: 12px; margin-bottom:0;">
+                                                            <span class="{{ $statusClass }} me-1" style="white-space: nowrap; flex-shrink: 0;">{{ $statusText }}</span>
+                                                            <i class="ti ti-calendar ms-1 me-1"></i> {{ \Carbon\Carbon::parse($project->project_startdate)->format('d M') }} - {{ \Carbon\Carbon::parse($project->project_enddate)->format('d M Y') }}
+                                                            <span class="ms-2"><i class="ti ti-list-check me-1"></i> {{ $modulesText }}</span>
+                                                        </p>
+                                                    </div>
+                                                    <div class="flex-shrink-0">
+                                                        <i class="ti ti-chevron-right modern-list-chevron"></i>
+                                                    </div>
+                                                </a>
+                                            @endforeach
                                         @empty
                                             <div class="p-5 text-center text-muted d-flex flex-column align-items-center justify-content-center h-100">
                                                 <i class="ti ti-briefcase mb-3" style="font-size: 48px; opacity: 0.3;"></i>
