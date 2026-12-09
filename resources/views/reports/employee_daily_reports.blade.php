@@ -602,6 +602,7 @@
                                                 </span>
                                             </div>
                                             <div class="hrm-entry-desc">{{ $entry->work_done ?: __('No description provided.') }}</div>
+                                            @include('projects.partials.work_attachments', ['attachments' => $entry->attachments])
                                         </div>
                                         @else
                                         <div class="hrm-entry-card hrm-card-general">
@@ -626,6 +627,7 @@
                                             @if($entry->task_description)
                                             <div class="hrm-entry-desc">{{ $entry->task_description }}</div>
                                             @endif
+                                            @include('projects.partials.work_attachments', ['attachments' => $entry->attachments])
                                         </div>
                                         @endif
                                     @endforeach
@@ -799,6 +801,7 @@
                                                 </span>
                                             </div>
                                             <div class="hrm-entry-desc">{{ $entry->work_done ?: __('No description provided.') }}</div>
+                                            @include('projects.partials.work_attachments', ['attachments' => $entry->attachments])
                                         </div>
                                         @endforeach
                                     </div>
@@ -969,6 +972,7 @@
                                             @if($task->task_description)
                                             <div class="hrm-entry-desc">{{ $task->task_description }}</div>
                                             @endif
+                                            @include('projects.partials.work_attachments', ['attachments' => $task->attachments])
                                         </div>
                                         @endforeach
                                     </div>
@@ -1137,10 +1141,66 @@
                     '<div class="col-md-3 col-6"><label class="hrm-modal-label"><i class="ti ti-clock"></i> Hours</label><select name="tasks[' + idx + '][hours]" class="hrm-modal-input company-task-hours" style="cursor:pointer;">' + hourOptions() + '</select></div>' +
                     '<div class="col-md-3 col-6"><label class="hrm-modal-label"><i class="ti ti-clock"></i> Minutes</label><select name="tasks[' + idx + '][minutes]" class="hrm-modal-input company-task-minutes" style="cursor:pointer;">' + minuteOptions() + '</select></div>' +
                 '</div>' +
-                '<div><label class="hrm-modal-label"><i class="ti ti-file-text"></i> Task Description (Optional)</label><textarea name="tasks[' + idx + '][task_description]" class="hrm-modal-textarea" rows="2" placeholder="Provide description of the task..."></textarea></div>';
+                '<div class="mb-2"><label class="hrm-modal-label"><i class="ti ti-file-text"></i> Task Description (Optional)</label><textarea name="tasks[' + idx + '][task_description]" class="hrm-modal-textarea" rows="2" placeholder="Provide description of the task..."></textarea></div>' +
+                '<div><label class="hrm-modal-label"><i class="ti ti-paperclip"></i> Documents / Screenshots (Optional)</label>' +
+                '<div class="hrm-multi-upload">' +
+                    '<input type="file" name="tasks[' + idx + '][attachments][]" class="d-none hrm-multi-file-store" accept="image/*,.pdf" multiple>' +
+                    '<input type="file" class="d-none hrm-multi-file-picker" accept="image/*,.pdf" multiple>' +
+                    '<button type="button" class="hrm-add-doc-btn" onclick="this.previousElementSibling.click()" style="border:1px dashed #2563eb; background:#eff6ff; color:#1d4ed8; border-radius:10px; padding:6px 13px; font-size:0.78rem; font-weight:700; display:inline-flex; align-items:center; gap:6px; cursor:pointer;"><i class="ti ti-upload"></i> Add Document / Screenshot</button>' +
+                    '<div class="hrm-selected-files d-flex flex-wrap gap-2 mt-2"></div>' +
+                '</div></div>';
             tasksWrap.appendChild(row);
             refreshMatch();
         }
+        function renderCompanyUploadList(wrap) {
+            const store = wrap.querySelector('.hrm-multi-file-store');
+            const list = wrap.querySelector('.hrm-selected-files');
+            if (!store || !list) return;
+            list.innerHTML = '';
+            Array.from(store.files || []).forEach(function (file, index) {
+                const chip = document.createElement('span');
+                chip.style.cssText = 'display:inline-flex;align-items:center;gap:6px;padding:4px 9px;border-radius:8px;background:#f8fafc;border:1px solid #cbd5e1;font-size:0.75rem;font-weight:600;color:#1e293b;max-width:240px;';
+                const isImg = file.type && file.type.indexOf('image/') === 0;
+                const icon = document.createElement('i');
+                icon.className = isImg ? 'ti ti-photo' : 'ti ti-file-type-pdf';
+                icon.style.cssText = 'font-size:0.95rem;flex-shrink:0;color:' + (isImg ? '#2563eb' : '#dc2626') + ';';
+                const nameSpan = document.createElement('span');
+                nameSpan.textContent = file.name;
+                nameSpan.title = file.name;
+                nameSpan.style.cssText = 'overflow:hidden;text-overflow:ellipsis;white-space:nowrap;';
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.innerHTML = '&times;';
+                btn.style.cssText = 'border:none;background:none;color:#dc2626;padding:0 2px;cursor:pointer;font-weight:800;line-height:1;';
+                btn.addEventListener('click', function () {
+                    const dt = new DataTransfer();
+                    Array.from(store.files || []).forEach(function (f, i) { if (i !== index) dt.items.add(f); });
+                    store.files = dt.files;
+                    renderCompanyUploadList(wrap);
+                });
+                chip.appendChild(icon);
+                chip.appendChild(nameSpan);
+                chip.appendChild(btn);
+                list.appendChild(chip);
+            });
+        }
+        tasksWrap.addEventListener('change', function (e) {
+            if (!e.target || !e.target.classList.contains('hrm-multi-file-picker')) return;
+            const wrap = e.target.closest('.hrm-multi-upload');
+            if (!wrap) return;
+            const store = wrap.querySelector('.hrm-multi-file-store');
+            if (!store) return;
+            const dt = new DataTransfer();
+            const seen = {};
+            Array.from(store.files || []).forEach(function (f) { seen[f.name + '|' + f.size + '|' + f.lastModified] = true; dt.items.add(f); });
+            Array.from(e.target.files || []).forEach(function (f) {
+                const key = f.name + '|' + f.size + '|' + f.lastModified;
+                if (!seen[key]) { seen[key] = true; dt.items.add(f); }
+            });
+            store.files = dt.files;
+            e.target.value = '';
+            renderCompanyUploadList(wrap);
+        });
         function taskMinutes() {
             let total = 0;
             tasksWrap.querySelectorAll('.company-task-item').forEach(function (row, idx) {

@@ -481,7 +481,10 @@
                             <tr>
                                 <td style="font-weight:600;">{{ $update->employee->name ?? '-' }}</td>
                                 <td><span class="hrm-badge hrm-badge-info">{{ $update->module->module_name ?? '-' }}</span></td>
-                                <td style="max-width:220px; font-size:0.82rem;">{{ $update->work_done }}</td>
+                                <td style="max-width:260px; font-size:0.82rem;">
+                                    <div>{{ $update->work_done }}</div>
+                                    @include('projects.partials.work_attachments', ['attachments' => $update->attachments])
+                                </td>
                                 <td><span class="hrm-badge hrm-badge-secondary">{{ $update->hours_worked }}h</span></td>
                                 <td>
                                     <div class="d-flex gap-2">
@@ -694,7 +697,7 @@
                 <h5 class="modal-title"><i class="ti ti-plus me-2"></i>{{ __('Submit Daily Update') }}</h5>
                 <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
             </div>
-            <form id="showDailyUpdateForm" action="{{ route('project-updates.store', $project->id) }}" method="POST">
+            <form id="showDailyUpdateForm" action="{{ route('project-updates.store', $project->id) }}" method="POST" enctype="multipart/form-data">
                 @csrf
                 <div class="modal-body">
                     <div class="mb-3">
@@ -739,6 +742,18 @@
                         </div>
                     </div>
                     <input type="hidden" name="hours_worked" id="showHoursWorked" value="0">
+                    <div class="mt-3">
+                        <label class="hrm-modal-label"><i class="ti ti-paperclip"></i> {{ __('Documents / Screenshots (Optional)') }}</label>
+                        <div class="hrm-multi-upload">
+                            <input type="file" name="attachments[]" class="d-none hrm-multi-file-store" accept="image/*,.pdf" multiple>
+                            <input type="file" class="d-none hrm-multi-file-picker" accept="image/*,.pdf" multiple>
+                            <button type="button" class="hrm-add-doc-btn" onclick="this.previousElementSibling.click()" style="border:1px dashed #2563eb; background:#eff6ff; color:#1d4ed8; border-radius:10px; padding:7px 14px; font-size:0.8rem; font-weight:700; display:inline-flex; align-items:center; gap:6px; cursor:pointer;">
+                                <i class="ti ti-upload"></i> {{ __('Add Document / Screenshot') }}
+                            </button>
+                            <small class="text-muted d-block mt-1" style="font-size:0.74rem;">{{ __('Click again to add multiple images or PDFs (max 10MB each).') }}</small>
+                            <div class="hrm-selected-files d-flex flex-wrap gap-2 mt-2"></div>
+                        </div>
+                    </div>
                 </div>
                 <div class="modal-footer">
                     <button type="button" class="hrm-modal-btn-cancel" data-bs-dismiss="modal">{{ __('Close') }}</button>
@@ -749,6 +764,58 @@
     </div>
 </div>
 <script>
+    (function() {
+        function renderShowUploadList(wrap) {
+            var store = wrap.querySelector('.hrm-multi-file-store');
+            var list = wrap.querySelector('.hrm-selected-files');
+            if (!store || !list) return;
+            list.innerHTML = '';
+            Array.from(store.files || []).forEach(function(file, index) {
+                var chip = document.createElement('span');
+                chip.style.cssText = 'display:inline-flex;align-items:center;gap:6px;padding:4px 9px;border-radius:8px;background:#f8fafc;border:1px solid #cbd5e1;font-size:0.75rem;font-weight:600;color:#1e293b;max-width:240px;';
+                var isImg = file.type && file.type.indexOf('image/') === 0;
+                var icon = document.createElement('i');
+                icon.className = isImg ? 'ti ti-photo' : 'ti ti-file-type-pdf';
+                icon.style.cssText = 'font-size:0.95rem;flex-shrink:0;color:' + (isImg ? '#2563eb' : '#dc2626') + ';';
+                var nameSpan = document.createElement('span');
+                nameSpan.textContent = file.name;
+                nameSpan.title = file.name;
+                nameSpan.style.cssText = 'overflow:hidden;text-overflow:ellipsis;white-space:nowrap;';
+                var btn = document.createElement('button');
+                btn.type = 'button';
+                btn.innerHTML = '&times;';
+                btn.style.cssText = 'border:none;background:none;color:#dc2626;padding:0 2px;cursor:pointer;font-weight:800;line-height:1;';
+                btn.addEventListener('click', function() {
+                    var dt = new DataTransfer();
+                    Array.from(store.files || []).forEach(function(f, i) { if (i !== index) dt.items.add(f); });
+                    store.files = dt.files;
+                    renderShowUploadList(wrap);
+                });
+                chip.appendChild(icon);
+                chip.appendChild(nameSpan);
+                chip.appendChild(btn);
+                list.appendChild(chip);
+            });
+        }
+        document.addEventListener('change', function(e) {
+            if (!e.target || !e.target.classList.contains('hrm-multi-file-picker')) return;
+            var wrap = e.target.closest('.hrm-multi-upload');
+            if (!wrap) return;
+            var store = wrap.querySelector('.hrm-multi-file-store');
+            if (!store) return;
+            var dt = new DataTransfer();
+            var seen = {};
+            Array.from(store.files || []).forEach(function(f) { seen[f.name + '|' + f.size + '|' + f.lastModified] = true; dt.items.add(f); });
+            Array.from(e.target.files || []).forEach(function(f) {
+                var key = f.name + '|' + f.size + '|' + f.lastModified;
+                if (!seen[key]) { seen[key] = true; dt.items.add(f); }
+            });
+            store.files = dt.files;
+            e.target.value = '';
+            renderShowUploadList(wrap);
+        });
+    })();
+
     document.getElementById('showDailyUpdateForm').addEventListener('submit', function(e) {
         var hours = parseInt(document.getElementById('showHours').value, 10) || 0;
         var minutes = parseInt(document.getElementById('showMinutes').value, 10) || 0;

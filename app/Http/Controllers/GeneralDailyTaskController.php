@@ -124,7 +124,11 @@ class GeneralDailyTaskController extends Controller
                 'tasks.*.minutes'          => 'required|integer|min:0|max:59',
                 'tasks.*.existing_id'      => 'nullable|integer',
                 'tasks.*.existing_source'  => 'nullable|in:project,other',
+                'tasks.*.attachments'      => 'nullable|array',
+                'tasks.*.attachments.*'    => 'file|mimes:jpg,jpeg,png,gif,webp,pdf|max:10240',
             ]);
+
+            $this->ensureAttachmentsColumns();
 
             if ($request->work_date > Carbon::today($this->companyTimezone())->toDateString()) {
                 $msg = __('A future date is not allowed.');
@@ -225,12 +229,15 @@ class GeneralDailyTaskController extends Controller
                             return $this->workUpdateError($request, __('Work #:num needs a module assigned to you.', ['num' => $idx + 1]));
                         }
                     }
+                    $uploadedFiles = $request->file("tasks.{$idx}.attachments", []);
+                    $mergedAttachments = $this->mergeRowAttachments($existing, $t, is_array($uploadedFiles) ? $uploadedFiles : ($uploadedFiles ? [$uploadedFiles] : []));
                     $prepared[] = [
                         'kind' => 'project',
                         'minutes' => $taskMinutes,
                         'project' => $project,
                         'module_id' => $moduleId ?: null,
                         'work_done' => $workDone,
+                        'attachments' => $mergedAttachments,
                         'existing' => $existing,
                         'existing_source' => $existingSource,
                     ];
@@ -239,11 +246,14 @@ class GeneralDailyTaskController extends Controller
                     if ($title === '') {
                         return $this->workUpdateError($request, __('Work #:num needs a title.', ['num' => $idx + 1]));
                     }
+                    $uploadedFiles = $request->file("tasks.{$idx}.attachments", []);
+                    $mergedAttachments = $this->mergeRowAttachments($existing, $t, is_array($uploadedFiles) ? $uploadedFiles : ($uploadedFiles ? [$uploadedFiles] : []));
                     $prepared[] = [
                         'kind' => 'other',
                         'minutes' => $taskMinutes,
                         'title' => $title,
                         'description' => trim((string) ($t['task_description'] ?? '')),
+                        'attachments' => $mergedAttachments,
                         'existing' => $existing,
                         'existing_source' => $existingSource,
                     ];
@@ -282,6 +292,7 @@ class GeneralDailyTaskController extends Controller
                                 'module_id' => $row['module_id'],
                                 'work_done' => $row['work_done'],
                                 'hours_worked' => round($row['minutes'] / 60, 2),
+                                'attachments' => $row['attachments'],
                             ]);
                             if ($existing->isDirty()) {
                                 $existing->save();
@@ -302,6 +313,7 @@ class GeneralDailyTaskController extends Controller
                                 'work_done' => $row['work_done'],
                                 'hours_worked' => round($row['minutes'] / 60, 2),
                                 'status' => 'pending',
+                                'attachments' => $row['attachments'],
                             ]);
                             ProjectActivity::create([
                                 'project_id' => $row['project']->id,
@@ -322,6 +334,7 @@ class GeneralDailyTaskController extends Controller
                                 'duration' => round($row['minutes'] / 60, 4),
                                 'task_title' => $row['title'],
                                 'task_description' => $row['description'],
+                                'attachments' => $row['attachments'],
                             ]);
                             $keptTaskIds[] = $existing->id;
                         } else {
@@ -332,6 +345,7 @@ class GeneralDailyTaskController extends Controller
                                 'duration' => round($row['minutes'] / 60, 4),
                                 'task_title' => $row['title'],
                                 'task_description' => $row['description'],
+                                'attachments' => $row['attachments'],
                             ]);
                             $keptTaskIds[] = $created->id;
                         }
@@ -374,7 +388,12 @@ class GeneralDailyTaskController extends Controller
             'duration' => 'required|numeric|min:0',
             'task_title' => 'required|string|max:255',
             'task_description' => 'nullable|string',
+            'attachments' => 'nullable|array',
+            'attachments.*' => 'file|mimes:jpg,jpeg,png,gif,webp,pdf|max:10240',
         ]);
+
+        $this->ensureAttachmentsColumns();
+        $savedAttachments = $this->storeUploadedFiles($request->file('attachments', []));
 
         GeneralDailyTask::create([
             'employee_id' => $employeeId,
@@ -383,6 +402,7 @@ class GeneralDailyTaskController extends Controller
             'duration' => $request->duration,
             'task_title' => $request->task_title,
             'task_description' => trim((string) ($request->task_description ?? '')),
+            'attachments' => $savedAttachments ?: null,
         ]);
 
         return redirect()->back()->with('success', 'General daily task saved successfully.');
@@ -401,7 +421,12 @@ class GeneralDailyTaskController extends Controller
             'duration' => 'required|numeric|min:0',
             'task_title' => 'required|string|max:255',
             'task_description' => 'nullable|string',
+            'attachments' => 'nullable|array',
+            'attachments.*' => 'file|mimes:jpg,jpeg,png,gif,webp,pdf|max:10240',
         ]);
+
+        $this->ensureAttachmentsColumns();
+        $mergedAttachments = $this->mergeRowAttachments($task, $request->all(), $request->file('attachments', []));
 
         $task->update([
             'project_name' => $request->project_name,
@@ -409,6 +434,7 @@ class GeneralDailyTaskController extends Controller
             'duration' => $request->duration,
             'task_title' => $request->task_title,
             'task_description' => trim((string) ($request->task_description ?? '')),
+            'attachments' => $mergedAttachments,
         ]);
 
         return redirect()->back()->with('success', 'General daily task updated successfully.');
@@ -510,6 +536,7 @@ class GeneralDailyTaskController extends Controller
                 'status' => $update->status,
                 'editable' => $update->status !== 'approved',
                 'minutes' => (int) round(((float) $update->hours_worked) * 60),
+                'attachments' => $this->formatAttachmentsForResponse($update->attachments),
             ];
         }
 
@@ -525,10 +552,88 @@ class GeneralDailyTaskController extends Controller
                 'description' => $task->task_description,
                 'editable' => true,
                 'minutes' => (int) round(((float) $task->duration) * 60),
+                'attachments' => $this->formatAttachmentsForResponse($task->attachments),
             ];
         }
 
         return $entries;
+    }
+
+    private function ensureAttachmentsColumns(): void
+    {
+        if (\Illuminate\Support\Facades\Schema::hasTable('project_daily_updates') && !\Illuminate\Support\Facades\Schema::hasColumn('project_daily_updates', 'attachments')) {
+            \Illuminate\Support\Facades\Schema::table('project_daily_updates', function (\Illuminate\Database\Schema\Blueprint $table) {
+                $table->json('attachments')->nullable()->after('comment');
+            });
+        }
+        if (\Illuminate\Support\Facades\Schema::hasTable('general_daily_tasks') && !\Illuminate\Support\Facades\Schema::hasColumn('general_daily_tasks', 'attachments')) {
+            \Illuminate\Support\Facades\Schema::table('general_daily_tasks', function (\Illuminate\Database\Schema\Blueprint $table) {
+                $table->json('attachments')->nullable()->after('task_description');
+            });
+        }
+    }
+
+    private function storeUploadedFiles($files): array
+    {
+        $stored = [];
+        if (!is_array($files)) {
+            $files = $files ? [$files] : [];
+        }
+        $subDir = 'uploads/work_updates/' . date('Y-m');
+        foreach ($files as $file) {
+            if (!$file || !$file->isValid()) {
+                continue;
+            }
+            $origName = $file->getClientOriginalName();
+            $ext = strtolower($file->getClientOriginalExtension() ?: 'bin');
+            $safeBase = preg_replace('/[^a-zA-Z0-9_-]+/', '_', pathinfo($origName, PATHINFO_FILENAME));
+            $safeBase = trim(substr($safeBase, 0, 40), '_') ?: 'doc';
+            $filename = uniqid('wu_', true) . '_' . $safeBase . '.' . $ext;
+            $path = $file->storeAs($subDir, $filename, 'public');
+            $stored[] = [
+                'name' => $origName,
+                'path' => $path,
+                'mime' => $file->getClientMimeType(),
+                'size' => $file->getSize(),
+            ];
+        }
+        return $stored;
+    }
+
+    private function mergeRowAttachments($existing, array $rowInput, $uploadedFiles): ?array
+    {
+        $kept = [];
+        $existingList = ($existing && is_array($existing->attachments)) ? $existing->attachments : [];
+        if (!empty($rowInput['keep_attachments_present'])) {
+            $keepPaths = array_map('strval', (array) ($rowInput['keep_attachments'] ?? []));
+            foreach ($existingList as $item) {
+                if (is_array($item) && in_array((string) ($item['path'] ?? ''), $keepPaths, true)) {
+                    $kept[] = $item;
+                }
+            }
+        } else {
+            $kept = $existingList;
+        }
+        $newlyStored = $this->storeUploadedFiles($uploadedFiles);
+        $merged = array_values(array_merge($kept, $newlyStored));
+        return $merged !== [] ? $merged : null;
+    }
+
+    private function formatAttachmentsForResponse($attachments): array
+    {
+        $result = [];
+        foreach ((array) ($attachments ?? []) as $item) {
+            if (!is_array($item) || empty($item['path'])) {
+                continue;
+            }
+            $result[] = [
+                'name' => $item['name'] ?? basename($item['path']),
+                'path' => $item['path'],
+                'mime' => $item['mime'] ?? '',
+                'url'  => asset('storage/' . ltrim($item['path'], '/')),
+            ];
+        }
+        return $result;
     }
 
     private function loggedMinutesForDate($employeeId, $workDate)

@@ -20,6 +20,11 @@ class ProjectDailyUpdate extends Model
         'progress_after',
         'comment',
         'status',
+        'attachments',
+    ];
+
+    protected $casts = [
+        'attachments' => 'array',
     ];
 
     public function project()

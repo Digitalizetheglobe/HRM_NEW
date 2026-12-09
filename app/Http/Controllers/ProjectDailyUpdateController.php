@@ -19,7 +19,15 @@ class ProjectDailyUpdateController extends Controller
             'work_done' => 'required|string',
             'hours_worked' => 'required|numeric|min:0.01',
             'comment' => 'nullable|string',
+            'attachments' => 'nullable|array',
+            'attachments.*' => 'file|mimes:jpg,jpeg,png,gif,webp,pdf|max:10240',
         ]);
+
+        if (\Illuminate\Support\Facades\Schema::hasTable('project_daily_updates') && !\Illuminate\Support\Facades\Schema::hasColumn('project_daily_updates', 'attachments')) {
+            \Illuminate\Support\Facades\Schema::table('project_daily_updates', function (\Illuminate\Database\Schema\Blueprint $table) {
+                $table->json('attachments')->nullable()->after('comment');
+            });
+        }
 
         $employeeId = Auth::user()->employee->id ?? null;
         $module = ProjectModule::where('id', $request->module_id)
@@ -28,6 +36,26 @@ class ProjectDailyUpdateController extends Controller
         $assignedIds = array_map('strval', (array) ($module->employee_ids ?? []));
         if (!$employeeId || !$module || !in_array((string) $employeeId, $assignedIds, true)) {
             return redirect()->back()->with('error', __('This module is not assigned to you.'));
+        }
+
+        $savedAttachments = [];
+        $subDir = 'uploads/work_updates/' . date('Y-m');
+        foreach ((array) $request->file('attachments', []) as $file) {
+            if (!$file || !$file->isValid()) {
+                continue;
+            }
+            $origName = $file->getClientOriginalName();
+            $ext = strtolower($file->getClientOriginalExtension() ?: 'bin');
+            $safeBase = preg_replace('/[^a-zA-Z0-9_-]+/', '_', pathinfo($origName, PATHINFO_FILENAME));
+            $safeBase = trim(substr($safeBase, 0, 40), '_') ?: 'doc';
+            $filename = uniqid('wu_', true) . '_' . $safeBase . '.' . $ext;
+            $path = $file->storeAs($subDir, $filename, 'public');
+            $savedAttachments[] = [
+                'name' => $origName,
+                'path' => $path,
+                'mime' => $file->getClientMimeType(),
+                'size' => $file->getSize(),
+            ];
         }
 
         $update = ProjectDailyUpdate::create([
@@ -39,6 +67,7 @@ class ProjectDailyUpdateController extends Controller
             'hours_worked' => $request->hours_worked,
             'comment' => $request->comment,
             'status' => 'pending',
+            'attachments' => $savedAttachments ?: null,
         ]);
 
         ProjectActivity::create([

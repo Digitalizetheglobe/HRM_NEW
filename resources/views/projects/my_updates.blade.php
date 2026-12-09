@@ -420,6 +420,7 @@
                             </td>
                             <td>
                                 <div class="hrm-work-text">{{ $update->work_done }}</div>
+                                @include('projects.partials.work_attachments', ['attachments' => $update->attachments])
                             </td>
                             <td>
                                 <span class="hrm-hours-tag"><i class="ti ti-clock me-1"></i>{{ $update->hours_worked }}h</span>
@@ -504,6 +505,7 @@
                             </td>
                             <td>
                                 <div class="hrm-work-text">{{ $task->task_description }}</div>
+                                @include('projects.partials.work_attachments', ['attachments' => $task->attachments])
                             </td>
                             <td>
                                 @php
@@ -560,7 +562,7 @@
                 <h5 class="modal-title"><i class="ti ti-plus me-2"></i>{{ __('Submit Daily Update') }}</h5>
                 <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
             </div>
-            <form action="" method="POST" id="projectUpdateForm">
+            <form action="" method="POST" id="projectUpdateForm" enctype="multipart/form-data">
                 @csrf
                 <div class="modal-body">
                     <div class="mb-3">
@@ -590,6 +592,18 @@
                         <label class="hrm-modal-label"><i class="ti ti-clock"></i> {{ __('Hours Worked') }}</label>
                         <input type="number" step="0.1" name="hours_worked" class="hrm-modal-input" required placeholder="e.g. 7.5">
                     </div>
+                    <div class="mb-3">
+                        <label class="hrm-modal-label"><i class="ti ti-paperclip"></i> {{ __('Documents / Screenshots (Optional)') }}</label>
+                        <div class="hrm-multi-upload">
+                            <input type="file" name="attachments[]" class="d-none hrm-multi-file-store" accept="image/*,.pdf" multiple>
+                            <input type="file" class="d-none hrm-multi-file-picker" accept="image/*,.pdf" multiple>
+                            <button type="button" class="hrm-add-doc-btn" onclick="this.previousElementSibling.click()" style="border:1px dashed #2563eb; background:#eff6ff; color:#1d4ed8; border-radius:10px; padding:7px 14px; font-size:0.8rem; font-weight:700; display:inline-flex; align-items:center; gap:6px; cursor:pointer;">
+                                <i class="ti ti-upload"></i> {{ __('Add Document / Screenshot') }}
+                            </button>
+                            <small class="text-muted d-block mt-1" style="font-size:0.74rem;">{{ __('Click again to add multiple images or PDFs (max 10MB each).') }}</small>
+                            <div class="hrm-selected-files d-flex flex-wrap gap-2 mt-2"></div>
+                        </div>
+                    </div>
                 </div>
                 <div class="modal-footer">
                     <button type="button" class="hrm-modal-btn-cancel" data-bs-dismiss="modal">{{ __('Close') }}</button>
@@ -608,7 +622,7 @@
                 <h5 class="modal-title"><i class="ti ti-plus me-2"></i>{{ __('Add Daily Work') }}</h5>
                 <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
             </div>
-            <form id="generalTaskForm" action="{{ route('general-daily-tasks.store') }}" method="POST">
+            <form id="generalTaskForm" action="{{ route('general-daily-tasks.store') }}" method="POST" enctype="multipart/form-data">
                 @csrf
                 <div class="modal-body">
                     <div class="mb-3">
@@ -693,6 +707,18 @@
                                     </select>
                                 </div>
                             </div>
+                            <div class="mt-2">
+                                <label class="hrm-modal-label"><i class="ti ti-paperclip"></i> {{ __('Documents / Screenshots (Optional)') }}</label>
+                                <div class="hrm-multi-upload">
+                                    <input type="file" name="tasks[0][attachments][]" class="d-none hrm-multi-file-store task-attachments-input" accept="image/*,.pdf" multiple>
+                                    <input type="file" class="d-none hrm-multi-file-picker" accept="image/*,.pdf" multiple>
+                                    <button type="button" class="hrm-add-doc-btn" onclick="this.previousElementSibling.click()" style="border:1px dashed #2563eb; background:#eff6ff; color:#1d4ed8; border-radius:10px; padding:6px 13px; font-size:0.78rem; font-weight:700; display:inline-flex; align-items:center; gap:6px; cursor:pointer;">
+                                        <i class="ti ti-upload"></i> {{ __('Add Document / Screenshot') }}
+                                    </button>
+                                    <div class="hrm-selected-files d-flex flex-wrap gap-2 mt-2"></div>
+                                </div>
+                                <div class="task-existing-attachments d-flex flex-wrap gap-2 mt-2" data-row-idx="0"></div>
+                            </div>
                         </div>
                     </div>
 
@@ -723,7 +749,7 @@
                 <h5 class="modal-title"><i class="ti ti-pencil me-2"></i>{{ __('Edit General Daily Task') }}</h5>
                 <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
             </div>
-            <form action="{{ route('general-daily-tasks.update', $task->id) }}" method="POST">
+            <form action="{{ route('general-daily-tasks.update', $task->id) }}" method="POST" enctype="multipart/form-data">
                 @csrf
                 @method('PUT')
                 <div class="modal-body">
@@ -775,6 +801,32 @@
                         <label class="hrm-modal-label"><i class="ti ti-file-text"></i> {{ __('Task Description') }}</label>
                         <textarea name="task_description" class="hrm-modal-textarea" rows="4" required placeholder="{{ __('Provide description of the task...') }}">{{ $task->task_description }}</textarea>
                     </div>
+                    <div class="mb-3">
+                        <label class="hrm-modal-label"><i class="ti ti-paperclip"></i> {{ __('Documents / Screenshots (Optional)') }}</label>
+                        <input type="hidden" name="keep_attachments_present" value="1">
+                        @if(is_array($task->attachments) && count($task->attachments) > 0)
+                            <div class="d-flex flex-wrap gap-2 mb-2">
+                                @foreach($task->attachments as $att)
+                                    @if(is_array($att) && !empty($att['path']))
+                                        <span class="badge d-inline-flex align-items-center gap-1" style="background:#f1f5f9;color:#1e293b;border:1px solid #cbd5e1;padding:5px 8px;border-radius:8px;font-weight:600;">
+                                            <input type="hidden" name="keep_attachments[]" value="{{ $att['path'] }}">
+                                            <a href="{{ asset('storage/' . ltrim($att['path'], '/')) }}" target="_blank" style="color:#1e293b;text-decoration:none;">{{ \Illuminate\Support\Str::limit($att['name'] ?? basename($att['path']), 22) }}</a>
+                                            <button type="button" onclick="this.closest('span').remove()" style="border:none;background:none;color:#dc2626;padding:0 2px;cursor:pointer;font-weight:800;">&times;</button>
+                                        </span>
+                                    @endif
+                                @endforeach
+                            </div>
+                        @endif
+                        <div class="hrm-multi-upload">
+                            <input type="file" name="attachments[]" class="d-none hrm-multi-file-store" accept="image/*,.pdf" multiple>
+                            <input type="file" class="d-none hrm-multi-file-picker" accept="image/*,.pdf" multiple>
+                            <button type="button" class="hrm-add-doc-btn" onclick="this.previousElementSibling.click()" style="border:1px dashed #2563eb; background:#eff6ff; color:#1d4ed8; border-radius:10px; padding:7px 14px; font-size:0.8rem; font-weight:700; display:inline-flex; align-items:center; gap:6px; cursor:pointer;">
+                                <i class="ti ti-upload"></i> {{ __('Add Document / Screenshot') }}
+                            </button>
+                            <small class="text-muted d-block mt-1" style="font-size:0.74rem;">{{ __('Click again to add multiple images or PDFs (max 10MB each).') }}</small>
+                            <div class="hrm-selected-files d-flex flex-wrap gap-2 mt-2"></div>
+                        </div>
+                    </div>
                 </div>
                 <div class="modal-footer">
                     <button type="button" class="hrm-modal-btn-cancel" data-bs-dismiss="modal">{{ __('Close') }}</button>
@@ -810,6 +862,58 @@
             return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch];
         });
     }
+
+    function renderMultiUploadList(wrap) {
+        var store = wrap.querySelector('.hrm-multi-file-store');
+        var list = wrap.querySelector('.hrm-selected-files');
+        if (!store || !list) return;
+        list.innerHTML = '';
+        Array.from(store.files || []).forEach(function(file, index) {
+            var chip = document.createElement('span');
+            chip.style.cssText = 'display:inline-flex;align-items:center;gap:6px;padding:4px 9px;border-radius:8px;background:#f8fafc;border:1px solid #cbd5e1;font-size:0.75rem;font-weight:600;color:#1e293b;max-width:240px;';
+            var isImg = file.type && file.type.indexOf('image/') === 0;
+            var iconHtml = isImg
+                ? '<i class="ti ti-photo" style="color:#2563eb;font-size:0.95rem;flex-shrink:0;"></i>'
+                : '<i class="ti ti-file-type-pdf" style="color:#dc2626;font-size:0.95rem;flex-shrink:0;"></i>';
+            chip.innerHTML = iconHtml
+                + '<span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="' + escapeHtml(file.name) + '">' + escapeHtml(file.name) + '</span>'
+                + '<button type="button" data-remove-idx="' + index + '" style="border:none;background:none;color:#dc2626;padding:0 2px;cursor:pointer;font-weight:800;line-height:1;">&times;</button>';
+            chip.querySelector('button').addEventListener('click', function() {
+                var dt = new DataTransfer();
+                Array.from(store.files || []).forEach(function(f, i) {
+                    if (i !== index) dt.items.add(f);
+                });
+                store.files = dt.files;
+                renderMultiUploadList(wrap);
+            });
+            list.appendChild(chip);
+        });
+    }
+
+    document.addEventListener('change', function(e) {
+        if (!e.target || !e.target.classList.contains('hrm-multi-file-picker')) return;
+        var wrap = e.target.closest('.hrm-multi-upload');
+        if (!wrap) return;
+        var store = wrap.querySelector('.hrm-multi-file-store');
+        if (!store) return;
+        var dt = new DataTransfer();
+        var seen = {};
+        Array.from(store.files || []).forEach(function(f) {
+            var key = f.name + '|' + f.size + '|' + f.lastModified;
+            seen[key] = true;
+            dt.items.add(f);
+        });
+        Array.from(e.target.files || []).forEach(function(f) {
+            var key = f.name + '|' + f.size + '|' + f.lastModified;
+            if (!seen[key]) {
+                seen[key] = true;
+                dt.items.add(f);
+            }
+        });
+        store.files = dt.files;
+        e.target.value = '';
+        renderMultiUploadList(wrap);
+    });
 
     function projectOptionsHtml() {
         var html = '<option value="">{{ __('Select Project') }}</option>';
@@ -1055,6 +1159,18 @@
                         <select name="tasks[${idx}][minutes]" class="hrm-modal-input task-minutes-select" style="cursor:pointer;" onchange="recalcTaskDurationMatch()">${minsOptions}</select>
                     </div>
                 </div>
+                <div class="mt-2">
+                    <label class="hrm-modal-label"><i class="ti ti-paperclip"></i> {{ __('Documents / Screenshots (Optional)') }}</label>
+                    <div class="hrm-multi-upload">
+                        <input type="file" name="tasks[${idx}][attachments][]" class="d-none hrm-multi-file-store task-attachments-input" accept="image/*,.pdf" multiple>
+                        <input type="file" class="d-none hrm-multi-file-picker" accept="image/*,.pdf" multiple>
+                        <button type="button" class="hrm-add-doc-btn" onclick="this.previousElementSibling.click()" style="border:1px dashed #2563eb; background:#eff6ff; color:#1d4ed8; border-radius:10px; padding:6px 13px; font-size:0.78rem; font-weight:700; display:inline-flex; align-items:center; gap:6px; cursor:pointer;">
+                            <i class="ti ti-upload"></i> {{ __('Add Document / Screenshot') }}
+                        </button>
+                        <div class="hrm-selected-files d-flex flex-wrap gap-2 mt-2"></div>
+                    </div>
+                    <div class="task-existing-attachments d-flex flex-wrap gap-2 mt-2" data-row-idx="${idx}"></div>
+                </div>
             </div>
         `;
     }
@@ -1068,7 +1184,7 @@
 
     function lockWorkRow(row) {
         row.querySelectorAll('input, select, textarea').forEach(function(el) {
-            if (el.type === 'hidden' || !el.name) return;
+            if (el.type === 'hidden' || el.type === 'file' || !el.name) return;
             var hidden = document.createElement('input');
             hidden.type = 'hidden';
             hidden.name = el.name;
@@ -1076,6 +1192,9 @@
             row.appendChild(hidden);
             el.disabled = true;
         });
+        row.querySelectorAll('input[type="file"]').forEach(function(el) { el.disabled = true; });
+        row.querySelectorAll('.hrm-add-doc-btn').forEach(function(btn) { btn.style.display = 'none'; });
+        row.querySelectorAll('.remove-existing-att-btn').forEach(function(btn) { btn.remove(); });
         var removeBtn = row.querySelector('.remove-general-task-row');
         if (removeBtn) removeBtn.remove();
     }
@@ -1111,6 +1230,19 @@
         if (badge && entry.status) {
             badge.style.display = '';
             badge.textContent = entry.status.charAt(0).toUpperCase() + entry.status.slice(1);
+        }
+        var attWrap = row.querySelector('.task-existing-attachments');
+        if (attWrap && Array.isArray(entry.attachments) && entry.attachments.length) {
+            var rowIdx = attWrap.getAttribute('data-row-idx') || '0';
+            var attHtml = '<input type="hidden" name="tasks[' + rowIdx + '][keep_attachments_present]" value="1">';
+            entry.attachments.forEach(function(att) {
+                attHtml += '<span class="badge d-inline-flex align-items-center gap-1" style="background:#f1f5f9;color:#1e293b;border:1px solid #cbd5e1;padding:4px 8px;border-radius:8px;font-weight:600;">'
+                    + '<input type="hidden" name="tasks[' + rowIdx + '][keep_attachments][]" value="' + escapeHtml(att.path) + '">'
+                    + '<a href="' + escapeHtml(att.url) + '" target="_blank" style="color:#1e293b;text-decoration:none;">' + escapeHtml(att.name) + '</a>'
+                    + '<button type="button" class="remove-existing-att-btn" onclick="this.closest(\'span\').remove()" style="border:none;background:none;color:#dc2626;padding:0 2px;cursor:pointer;font-weight:800;">&times;</button>'
+                    + '</span>';
+            });
+            attWrap.innerHTML = attHtml;
         }
         if (entry.editable === false) lockWorkRow(row);
     }
@@ -1333,7 +1465,7 @@ $(document).ready(function() {
         e.preventDefault();
         let form = $(this);
         let url = form.attr('action');
-        let formData = form.serialize();
+        let formData = new FormData(form[0]);
         let submitBtn = form.find('.hrm-modal-btn-submit');
         let originalText = submitBtn.html();
         
@@ -1343,6 +1475,8 @@ $(document).ready(function() {
             type: 'POST',
             url: url,
             data: formData,
+            processData: false,
+            contentType: false,
             success: function(response) {
                 submitBtn.html(originalText).prop('disabled', false);
                 hasNewEntries = true;

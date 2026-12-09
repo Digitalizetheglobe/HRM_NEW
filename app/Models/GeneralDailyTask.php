@@ -16,6 +16,11 @@ class GeneralDailyTask extends Model
         'duration',
         'task_title',
         'task_description',
+        'attachments',
+    ];
+
+    protected $casts = [
+        'attachments' => 'array',
     ];
 
     public function employee()
