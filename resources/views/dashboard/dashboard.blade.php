@@ -1440,66 +1440,141 @@
         }
 
         const isWfhToday = {{ !empty($isWfhToday) ? 'true' : 'false' }};
+        const COORDS_CACHE_KEY = 'hrm_last_geo_coords';
         let cachedCoords = null;
         let cachedCoordsAt = 0;
 
-        // Pre-fetch and keep GPS warm in background so Punch In/Out is instant with no timeout (skip on WFH days)
-        if (!isWfhToday && navigator.geolocation) {
-            const updateCachedCoords = (position) => {
+        // Restore very recent session coordinates (<= 2 min) for instant detection across reloads
+        try {
+            const savedGeo = JSON.parse(sessionStorage.getItem(COORDS_CACHE_KEY) || 'null');
+            if (savedGeo && savedGeo.latitude && savedGeo.longitude && (Date.now() - savedGeo.at) < 120000) {
                 cachedCoords = {
-                    latitude: position.coords.latitude,
-                    longitude: position.coords.longitude
+                    latitude: savedGeo.latitude,
+                    longitude: savedGeo.longitude,
+                    accuracy: savedGeo.accuracy || 9999
                 };
-                cachedCoordsAt = Date.now();
+                cachedCoordsAt = savedGeo.at;
+            }
+        } catch (e) {}
+
+        const updateCachedCoords = (position) => {
+            if (!position || !position.coords) return;
+            const acc = typeof position.coords.accuracy === 'number' ? position.coords.accuracy : 9999;
+            const now = Date.now();
+            // Do not overwrite a fresh high-accuracy fix with a much coarser fix
+            if (cachedCoords && (now - cachedCoordsAt) < 120000 && cachedCoords.accuracy && acc > cachedCoords.accuracy * 2 && acc > 150) {
+                return;
+            }
+            cachedCoords = {
+                latitude: position.coords.latitude,
+                longitude: position.coords.longitude,
+                accuracy: acc
             };
+            cachedCoordsAt = now;
+            try {
+                sessionStorage.setItem(COORDS_CACHE_KEY, JSON.stringify({
+                    latitude: cachedCoords.latitude,
+                    longitude: cachedCoords.longitude,
+                    accuracy: cachedCoords.accuracy,
+                    at: cachedCoordsAt
+                }));
+            } catch (e) {}
+        };
+
+        // Pre-fetch fast network fix + refine with high-accuracy GPS in background
+        if (!isWfhToday && navigator.geolocation) {
+            navigator.geolocation.getCurrentPosition(
+                updateCachedCoords,
+                () => {},
+                { enableHighAccuracy: false, timeout: 6000, maximumAge: 300000 }
+            );
 
             navigator.geolocation.getCurrentPosition(
                 updateCachedCoords,
                 () => {},
-                { enableHighAccuracy: false, timeout: 10000, maximumAge: 300000 }
+                { enableHighAccuracy: true, timeout: 12000, maximumAge: 60000 }
             );
 
             navigator.geolocation.watchPosition(
                 updateCachedCoords,
                 () => {},
-                { enableHighAccuracy: false, maximumAge: 300000 }
+                { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 }
             );
         }
 
-        /**
-         * Get current browser GPS coordinates for office geofence verification (instant if cached)
-         */
-        function getCurrentCoordinates() {
-            if (cachedCoords && (Date.now() - cachedCoordsAt) < 300000) {
-                return Promise.resolve(cachedCoords);
-            }
+        function requestPositionOnce(options) {
             return new Promise((resolve, reject) => {
-                if (!navigator.geolocation) {
-                    reject(new Error('Geolocation is not supported by your browser.'));
-                    return;
-                }
                 navigator.geolocation.getCurrentPosition(
                     (position) => {
-                        cachedCoords = {
+                        updateCachedCoords(position);
+                        resolve({
                             latitude: position.coords.latitude,
-                            longitude: position.coords.longitude
-                        };
-                        cachedCoordsAt = Date.now();
-                        resolve(cachedCoords);
+                            longitude: position.coords.longitude,
+                            accuracy: position.coords.accuracy || 9999
+                        });
                     },
-                    (err) => {
+                    (err) => reject(err),
+                    options
+                );
+            });
+        }
+
+        /**
+         * Fast, reliable GPS coordinate detection:
+         * - Instant if warm cache is available
+         * - Otherwise races fast network location + high-accuracy GPS in parallel so whichever responds first wins
+         */
+        function getCurrentCoordinates(forceFreshHighAccuracy = false) {
+            if (!forceFreshHighAccuracy && cachedCoords && (Date.now() - cachedCoordsAt) < 300000) {
+                return Promise.resolve(cachedCoords);
+            }
+            if (!navigator.geolocation) {
+                return Promise.reject(new Error('Geolocation is not supported by your browser.'));
+            }
+
+            if (forceFreshHighAccuracy) {
+                return requestPositionOnce({ enableHighAccuracy: true, timeout: 10000, maximumAge: 0 })
+                    .catch((err) => {
+                        if (err && err.code === err.PERMISSION_DENIED) {
+                            throw new Error('Location permission denied. Please allow location access in your browser to Punch In / Punch Out.');
+                        }
+                        return requestPositionOnce({ enableHighAccuracy: false, timeout: 6000, maximumAge: 0 });
+                    });
+            }
+
+            return new Promise((resolve, reject) => {
+                let settled = false;
+                let failures = 0;
+                let lastErr = null;
+
+                const onSuccess = (coords) => {
+                    if (settled) return;
+                    settled = true;
+                    resolve(coords);
+                };
+
+                const onError = (err) => {
+                    if (settled) return;
+                    lastErr = err;
+                    failures++;
+                    if (err && err.code === err.PERMISSION_DENIED) {
+                        settled = true;
+                        reject(new Error('Location permission denied. Please allow location access in your browser to Punch In / Punch Out.'));
+                        return;
+                    }
+                    if (failures >= 2) {
+                        settled = true;
                         if (cachedCoords) {
                             resolve(cachedCoords);
-                            return;
-                        }
-                        if (err.code === err.PERMISSION_DENIED) {
-                            reject(new Error('Location permission denied. Please allow location access in your browser to Punch In / Punch Out.'));
                         } else {
-                            reject(new Error('Unable to detect your location. Please enable GPS and try again.'));
+                            reject(new Error('Unable to detect your location. Please turn on GPS/Location and try again.'));
                         }
-                    },
-                    { enableHighAccuracy: false, timeout: 12000, maximumAge: 300000 }
-                );
+                    }
+                };
+
+                // Race fast network/Wi-Fi location AND high-accuracy GPS in parallel
+                requestPositionOnce({ enableHighAccuracy: false, timeout: 6000, maximumAge: 300000 }).then(onSuccess, onError);
+                requestPositionOnce({ enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 }).then(onSuccess, onError);
             });
         }
 
@@ -1526,19 +1601,14 @@
                 showMessage('info', '📍 Detecting your location...');
             }
 
-            try {
+            const sendAttendanceRequest = async (coords) => {
                 const formData = new FormData();
                 formData.append('_token', '{{ csrf_token() }}');
                 formData.append(type === 'in' ? 'in' : 'out', '1');
-
-                if (!isWfhToday) {
-                    const coords = await getCurrentCoordinates();
+                if (!isWfhToday && coords) {
                     formData.append('latitude', coords.latitude);
                     formData.append('longitude', coords.longitude);
                 }
-
-                showMessage('info', '⏳ Recording your attendance...');
-
                 const response = await fetch("{{ url('attendanceemployee/attendance') }}", {
                     method: 'POST',
                     body: formData,
@@ -1547,8 +1617,31 @@
                         'Accept': 'application/json'
                     }
                 });
+                return response.json();
+            };
 
-                const data = await response.json();
+            try {
+                let coords = null;
+                if (!isWfhToday) {
+                    coords = await getCurrentCoordinates(false);
+                }
+
+                showMessage('info', '⏳ Recording your attendance...');
+                let data = await sendAttendanceRequest(coords);
+
+                // If rejected as outside office (e.g. coarse Wi-Fi/cell-tower fix), auto-retry once with fresh GPS
+                if (!data.success && !isWfhToday && data.message && data.message.toLowerCase().includes('outside the office')) {
+                    cachedCoords = null;
+                    cachedCoordsAt = 0;
+                    try { sessionStorage.removeItem(COORDS_CACHE_KEY); } catch (e) {}
+                    showMessage('info', '📍 Re-checking exact GPS location...');
+                    try {
+                        const freshCoords = await getCurrentCoordinates(true);
+                        data = await sendAttendanceRequest(freshCoords);
+                    } catch (retryErr) {
+                        // Keep original server message if retry also fails
+                    }
+                }
 
                 if (!data.success) {
                     showMessage('warning', data.message || 'Attendance submission failed. Please try again.');

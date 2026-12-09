@@ -825,7 +825,7 @@ namespace App\Http\Controllers;
                 // opposite of Tatva Pre School, Balewadi, Pune, Maharashtra 411045
                 $officeLat = (float) env('OFFICE_LATITUDE', 18.570938);
                 $officeLng = (float) env('OFFICE_LONGITUDE', 73.769654);
-                $allowedRadiusMeters = (float) env('OFFICE_RADIUS_METERS', 300);
+                $allowedRadiusMeters = (float) env('OFFICE_RADIUS_METERS', 500);
 
                 $userLat = $request->input('latitude');
                 $userLng = $request->input('longitude');
@@ -841,8 +841,9 @@ namespace App\Http\Controllers;
                 if ($distance > $allowedRadiusMeters) {
                     return response()->json([
                         'success' => false,
-                        'message' => __('You are outside the office location (:distance m away, detected: :lat, :lng). Punch In / Punch Out is only allowed at the office.', [
+                        'message' => __('You are outside the office location (:distance m away; allowed within :radius m, detected: :lat, :lng). Punch In / Punch Out is only allowed at the office.', [
                             'distance' => round($distance),
+                            'radius' => round($allowedRadiusMeters),
                             'lat' => round((float) $userLat, 6),
                             'lng' => round((float) $userLng, 6),
                         ])
