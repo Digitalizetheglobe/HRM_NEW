@@ -45,6 +45,7 @@ class LeaveController extends Controller
 
                         if ($probationCap !== null) {
                             $probationLeavesTaken = LocalLeave::where('employee_id', $employee->id)
+                                ->where('leave_type_id', $el->id)
                                 ->whereIn('status', ['Pending', 'Approved'])
                                 ->sum('total_leave_days');
                             $allocated = $probationCap;
@@ -260,6 +261,7 @@ class LeaveController extends Controller
                             return redirect()->back()->with('error', __('Only Earned Leave is available during probation.'));
                         }
                         $probationLeavesTaken = LocalLeave::where('employee_id', $request->employee_id)
+                            ->where('leave_type_id', $actual_leave_type->id)
                             ->whereIn('status', ['Pending', 'Approved'])
                             ->sum('total_leave_days');
                         $availableDays = max(0, $probationCap - $probationLeavesTaken);
@@ -612,6 +614,7 @@ class LeaveController extends Controller
                                 return redirect()->back()->with('error', __('Only Earned Leave is available during probation.'));
                             }
                             $probationLeavesTaken = LocalLeave::where('employee_id', $employee->id)
+                                ->where('leave_type_id', $leave_type->id)
                                 ->whereIn('status', ['Pending', 'Approved'])
                                 ->whereNotIn('id', [$leave->id])
                                 ->sum('total_leave_days');
@@ -947,7 +950,8 @@ class LeaveController extends Controller
         $probationCap = EmployeeLeaveBalance::getProbationCap($employee, $now);
 
         foreach ($leaveTypes as $lt) {
-            if ($probationCap !== null) {
+            $isCasualLeave = (bool) $lt->unlimited || strtolower(trim($lt->title)) === 'casual leave';
+            if ($probationCap !== null && !$isCasualLeave) {
                 if ($probationCap <= 0 || strtolower(trim($lt->title)) !== 'earned leave') {
                     continue;
                 }
@@ -960,6 +964,7 @@ class LeaveController extends Controller
             } else {
                 if ($probationCap !== null) {
                     $probationLeavesTaken = LocalLeave::where('employee_id', $employeeId)
+                        ->where('leave_type_id', $lt->id)
                         ->whereIn('status', ['Pending', 'Approved'])
                         ->sum('total_leave_days');
                     $available = max(0.0, $probationCap - $probationLeavesTaken);
@@ -1071,6 +1076,7 @@ class LeaveController extends Controller
                         $available = 0.0;
                     } else {
                         $probationLeavesTaken = LocalLeave::where('employee_id', $employeeId)
+                            ->where('leave_type_id', $lt->id)
                             ->whereIn('status', ['Pending', 'Approved'])
                             ->sum('total_leave_days');
                         $available = max(0.0, $probationCap - $probationLeavesTaken);

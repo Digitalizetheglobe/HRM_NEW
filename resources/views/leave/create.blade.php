@@ -39,7 +39,8 @@
                         @php
                             $employee = \App\Models\Employee::find($employeeId);
                             $probationCap = \App\Models\EmployeeLeaveBalance::getProbationCap($employee, now());
-                            if ($probationCap !== null && ($probationCap <= 0 || strtolower(trim($lt->title)) !== 'earned leave')) {
+                            $isCasualLeave = (bool) $lt->unlimited || strtolower(trim($lt->title)) === 'casual leave';
+                            if ($probationCap !== null && !$isCasualLeave && ($probationCap <= 0 || strtolower(trim($lt->title)) !== 'earned leave')) {
                                 continue;
                             }
 

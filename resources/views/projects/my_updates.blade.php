@@ -127,25 +127,30 @@
     .hrm-table th {
         background: #f8fafc; color: #6b7280; font-size: 0.72rem;
         font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em;
-        padding: 12px 20px; text-align: left; border-bottom: 1px solid #f1f5f9;
+        padding: 12px 16px; text-align: left; border-bottom: 1px solid #f1f5f9;
         white-space: nowrap;
     }
-    .hrm-table td { padding: 16px 20px; border-bottom: 1px solid #f8fafc; font-size: 0.84rem; color: #374151; vertical-align: middle; white-space: nowrap; }
+    .hrm-table td { padding: 14px 16px; border-bottom: 1px solid #f8fafc; font-size: 0.84rem; color: #374151; vertical-align: middle; white-space: normal; word-break: break-word; }
     .hrm-table tr:last-child td { border-bottom: none; }
     .hrm-table tbody tr { transition: background 0.15s; }
     .hrm-table tbody tr:hover td { background: #fafbfd; }
 
     /* Status badges */
-    .hrm-badge { display: inline-flex; align-items: center; gap: 5px; border-radius: 20px; padding: 4px 12px; font-size: 0.73rem; font-weight: 700; }
+    .hrm-badge { display: inline-flex; align-items: center; gap: 5px; border-radius: 20px; padding: 4px 12px; font-size: 0.73rem; font-weight: 700; white-space: nowrap; }
     .hrm-badge-approved { background: #d1fae5; color: #065f46; }
     .hrm-badge-pending  { background: #fef3c7; color: #92400e; }
     .hrm-badge-rejected { background: #fee2e2; color: #991b1b; }
 
-    .hrm-date-chip { display: inline-flex; align-items: center; gap: 5px; background: #f1f5f9; border-radius: 8px; padding: 4px 10px; font-size: 0.78rem; color: #475569; font-weight: 600; }
+    .hrm-date-chip { display: inline-flex; align-items: center; gap: 5px; background: #f1f5f9; border-radius: 8px; padding: 4px 10px; font-size: 0.78rem; color: #475569; font-weight: 600; white-space: nowrap; }
     .hrm-project-link { font-weight: 700; color: #001a3b; font-size: 0.85rem; }
-    .hrm-module-tag { background: #e0e7ff; color: #3730a3; border-radius: 6px; padding: 2px 9px; font-size: 0.76rem; font-weight: 700; }
-    .hrm-hours-tag { background: #fef3c7; color: #92400e; border-radius: 6px; padding: 2px 9px; font-size: 0.78rem; font-weight: 700; }
-    .hrm-work-text { font-size: 0.82rem; color: #475569; max-width: 280px; }
+    .hrm-module-tag { background: #e0e7ff; color: #3730a3; border-radius: 6px; padding: 2px 9px; font-size: 0.76rem; font-weight: 700; display: inline-block; }
+    .hrm-hours-tag { background: #fef3c7; color: #92400e; border-radius: 6px; padding: 3px 9px; font-size: 0.78rem; font-weight: 700; display: inline-flex; align-items: center; white-space: nowrap; }
+    .hrm-work-text { font-size: 0.82rem; color: #475569; max-width: 340px; min-width: 180px; white-space: normal; word-break: break-word; overflow-wrap: anywhere; line-height: 1.45; }
+
+    @media (max-width: 768px) {
+        .hrm-table th, .hrm-table td { padding: 10px 12px; font-size: 0.8rem; }
+        .hrm-work-text { max-width: 240px; min-width: 150px; }
+    }
 
     /* Empty */
     .hrm-empty-cell { text-align: center; padding: 60px 20px; }
