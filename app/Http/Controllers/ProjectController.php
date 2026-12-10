@@ -498,7 +498,8 @@ class ProjectController extends Controller
                 $clockIn = \Carbon\Carbon::parse($att->date . ' ' . substr($att->clock_in, 0, 5) . ':00', $tz);
                 if (empty($att->clock_out) || $att->clock_out === '00:00:00') {
                     if ($att->date === $today) {
-                        $totalAvailableMinutes += (int) (max($now->timestamp - $clockIn->timestamp, 0) / 60);
+                        $rawMinutes = (int) (max($now->timestamp - $clockIn->timestamp, 0) / 60);
+                        $totalAvailableMinutes += \App\Models\AttendanceEmployee::netWorkUpdateMinutes($rawMinutes, $att->date);
                     }
                     continue;
                 }
@@ -506,7 +507,8 @@ class ProjectController extends Controller
                 if ($clockOut->timestamp < $clockIn->timestamp) {
                     $clockOut->addDay();
                 }
-                $totalAvailableMinutes += (int) (max($clockOut->timestamp - $clockIn->timestamp, 0) / 60);
+                $rawMinutes = (int) (max($clockOut->timestamp - $clockIn->timestamp, 0) / 60);
+                $totalAvailableMinutes += \App\Models\AttendanceEmployee::netWorkUpdateMinutes($rawMinutes, $att->date);
             }
         }
         $totalAvailableHours = $totalAvailableMinutes / 60;

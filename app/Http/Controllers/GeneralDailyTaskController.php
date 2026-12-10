@@ -50,9 +50,11 @@ class GeneralDailyTaskController extends Controller
         $now = Carbon::now($tz);
         $clockInFormatted = Carbon::parse($att->clock_in, $tz)->format('h:i A');
         $clockIn = Carbon::parse($att->date . ' ' . substr($att->clock_in, 0, 5) . ':00', $tz);
+        $breakMinutes = AttendanceEmployee::workUpdateBreakMinutes($att->date);
         if (empty($att->clock_out) || $att->clock_out === '00:00:00') {
             $isToday = $att->date === $now->toDateString();
-            $elapsedMinutes = $isToday ? max((int) (($now->timestamp - $clockIn->timestamp) / 60), 1) : 0;
+            $rawMinutes = $isToday ? (int) max(($now->timestamp - $clockIn->timestamp) / 60, 0) : 0;
+            $elapsedMinutes = $isToday ? AttendanceEmployee::netWorkUpdateMinutes($rawMinutes, $att->date) : 0;
             $entries = $this->loggedEntriesForDate($employeeId, $request->work_date);
             $loggedMinutes = (int) array_sum(array_column($entries, 'minutes'));
             $remainingMinutes = max($elapsedMinutes - $loggedMinutes, 0);
@@ -65,6 +67,8 @@ class GeneralDailyTaskController extends Controller
                 'hours'             => min(intdiv($elapsedMinutes, 60), 16),
                 'minutes'           => $elapsedMinutes % 60,
                 'total_minutes'     => $elapsedMinutes,
+                'raw_minutes'       => $rawMinutes,
+                'break_minutes'     => $breakMinutes,
                 'logged_minutes'    => $loggedMinutes,
                 'remaining_minutes' => $remainingMinutes,
                 'overtime_minutes'  => max($loggedMinutes - $elapsedMinutes, 0),
@@ -76,7 +80,8 @@ class GeneralDailyTaskController extends Controller
         if ($clockOut->timestamp < $clockIn->timestamp) {
             $clockOut->addDay();
         }
-        $totalMinutes = (int) (max($clockOut->timestamp - $clockIn->timestamp, 0) / 60);
+        $rawMinutes = (int) (max($clockOut->timestamp - $clockIn->timestamp, 0) / 60);
+        $totalMinutes = AttendanceEmployee::netWorkUpdateMinutes($rawMinutes, $att->date);
         $entries = $this->loggedEntriesForDate($employeeId, $request->work_date);
         $loggedMinutes = (int) array_sum(array_column($entries, 'minutes'));
         $remainingMinutes = max($totalMinutes - $loggedMinutes, 0);
@@ -91,6 +96,8 @@ class GeneralDailyTaskController extends Controller
             'hours'              => min($hours, 16),
             'minutes'            => $minutes,
             'total_minutes'      => $totalMinutes,
+            'raw_minutes'        => $rawMinutes,
+            'break_minutes'      => $breakMinutes,
             'logged_minutes'     => $loggedMinutes,
             'remaining_minutes'  => $remainingMinutes,
             'overtime_minutes'   => max($loggedMinutes - $totalMinutes, 0),
@@ -141,7 +148,9 @@ class GeneralDailyTaskController extends Controller
             $attendanceInfo = $this->workedDurationInfoForDate($employeeId, $request->work_date);
             $attendanceMinutes = $attendanceInfo['minutes'];
             if ($attendanceMinutes <= 0) {
-                $msg = __('Punch In is required before adding a work update.');
+                $msg = !empty($attendanceInfo['raw_minutes'])
+                    ? __('Available work update time after :break min break is 0 minutes yet.', ['break' => $attendanceInfo['break_minutes'] ?? 45])
+                    : __('Punch In is required before adding a work update.');
                 if ($request->ajax() || $request->wantsJson()) {
                     return response()->json(['message' => $msg], 422);
                 }
@@ -467,19 +476,32 @@ class GeneralDailyTaskController extends Controller
         $tz = $this->companyTimezone();
         $now = Carbon::now($tz);
         $clockIn = Carbon::parse($att->date . ' ' . substr($att->clock_in, 0, 5) . ':00', $tz);
+        $breakMinutes = AttendanceEmployee::workUpdateBreakMinutes($att->date);
         if (empty($att->clock_out) || $att->clock_out === '00:00:00') {
             if ($att->date === $now->toDateString()) {
-                return ['minutes' => max((int) (($now->timestamp - $clockIn->timestamp) / 60), 1), 'punched_out' => false];
+                $rawMinutes = (int) max(($now->timestamp - $clockIn->timestamp) / 60, 0);
+                return [
+                    'minutes' => AttendanceEmployee::netWorkUpdateMinutes($rawMinutes, $att->date),
+                    'raw_minutes' => $rawMinutes,
+                    'break_minutes' => $breakMinutes,
+                    'punched_out' => false,
+                ];
             }
-            return ['minutes' => 0, 'punched_out' => false];
+            return ['minutes' => 0, 'raw_minutes' => 0, 'break_minutes' => $breakMinutes, 'punched_out' => false];
         }
 
         $clockOut = Carbon::parse($att->date . ' ' . substr($att->clock_out, 0, 5) . ':00', $tz);
         if ($clockOut->timestamp < $clockIn->timestamp) {
             $clockOut->addDay();
         }
+        $rawMinutes = (int) (max($clockOut->timestamp - $clockIn->timestamp, 0) / 60);
 
-        return ['minutes' => (int) (max($clockOut->timestamp - $clockIn->timestamp, 0) / 60), 'punched_out' => true];
+        return [
+            'minutes' => AttendanceEmployee::netWorkUpdateMinutes($rawMinutes, $att->date),
+            'raw_minutes' => $rawMinutes,
+            'break_minutes' => $breakMinutes,
+            'punched_out' => true,
+        ];
     }
 
     private function companyTimezone(): string

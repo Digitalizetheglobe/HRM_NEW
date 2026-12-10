@@ -951,24 +951,22 @@
                                     <tbody>
                                         @forelse ($presentEmployeesWithClockIn as $data)
                                             @php
+                                                $hasPunchOut = !empty($data['clock_out']) && $data['clock_out'] !== '--:--' && $data['clock_out'] !== '00:00:00';
                                                 $timeline = '--:--';
-                                                if (!empty($data['clock_in']) && $data['clock_in'] !== '--:--') {
+                                                if (!empty($data['clock_in']) && $data['clock_in'] !== '--:--' && $data['clock_in'] !== '00:00:00' && $hasPunchOut) {
                                                     try {
-                                                        $clockIn = \Carbon\Carbon::parse($data['clock_in']);
-                                                        if (!empty($data['clock_out']) && $data['clock_out'] !== '--:--') {
-                                                            $clockOut = \Carbon\Carbon::parse($data['clock_out']);
-                                                            $diff = $clockIn->diff($clockOut);
-                                                        } else {
-                                                            $diff = $clockIn->diff(\Carbon\Carbon::now());
+                                                        $baseDate = !empty($data['date']) ? $data['date'] : date('Y-m-d');
+                                                        $clockIn = \Carbon\Carbon::parse($baseDate . ' ' . $data['clock_in']);
+                                                        $clockOut = \Carbon\Carbon::parse($baseDate . ' ' . $data['clock_out']);
+                                                        if ($clockOut->lessThan($clockIn)) {
+                                                            $clockOut->addDay();
                                                         }
+                                                        $diff = $clockIn->diff($clockOut);
                                                         $timeline = $diff->h . 'h ' . $diff->i . 'm';
                                                     } catch (\Exception $e) {
                                                         $timeline = '--:--';
                                                     }
                                                 }
-                                            @endphp
-                                            @php
-                                                $hasPunchOut = !empty($data['clock_out']) && $data['clock_out'] !== '--:--' && $data['clock_out'] !== '00:00:00';
                                             @endphp
                                             <tr class="attendance-punch-row" style="cursor:pointer;" title="{{ __('Click to update punch time') }}"
                                                 data-id="{{ $data['id'] ?? '' }}"

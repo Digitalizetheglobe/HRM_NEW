@@ -885,7 +885,8 @@ namespace App\Http\Controllers;
                         if ($prevOutTs < $prevInTs) {
                             $prevOutTs += 86400;
                         }
-                        $prevWorkedMinutes = (int) (max($prevOutTs - $prevInTs, 0) / 60);
+                        $prevRawMinutes = (int) (max($prevOutTs - $prevInTs, 0) / 60);
+                        $prevWorkedMinutes = AttendanceEmployee::netWorkUpdateMinutes($prevRawMinutes, $prevDate);
                         $prevLoggedMinutes = AttendanceEmployee::loggedMinutesForEmployeeDate((int) $employeeId, $prevDate);
                         $prevRemaining = max($prevWorkedMinutes - $prevLoggedMinutes, 0);
 
@@ -1012,7 +1013,8 @@ namespace App\Http\Controllers;
                 if ($outTs < $inTs) {
                     $outTs += 86400;
                 }
-                $todayWorkedMinutes = (int) (max($outTs - $inTs, 0) / 60);
+                $todayRawMinutes = (int) (max($outTs - $inTs, 0) / 60);
+                $todayWorkedMinutes = AttendanceEmployee::netWorkUpdateMinutes($todayRawMinutes, $date);
                 $todayLoggedMinutes = AttendanceEmployee::loggedMinutesForEmployeeDate((int) $attendance->employee_id, $date);
                 $remainingMinutes = max($todayWorkedMinutes - $todayLoggedMinutes, 0);
 

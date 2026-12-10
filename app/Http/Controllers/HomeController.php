@@ -901,15 +901,17 @@ class HomeController extends Controller
         ->get()
         ->map(function ($attendance) {
             $timeline = '--:--';
-            if (!empty($attendance->clock_in) && $attendance->clock_in !== '00:00:00') {
+            if (
+                !empty($attendance->clock_in) && $attendance->clock_in !== '00:00:00' &&
+                !empty($attendance->clock_out) && $attendance->clock_out !== '00:00:00'
+            ) {
                 try {
-                    $clockIn = \Carbon\Carbon::parse($attendance->clock_in);
-                    if (!empty($attendance->clock_out) && $attendance->clock_out !== '00:00:00') {
-                        $clockOut = \Carbon\Carbon::parse($attendance->clock_out);
-                        $diff = $clockIn->diff($clockOut);
-                    } else {
-                        $diff = $clockIn->diff(\Carbon\Carbon::now());
+                    $clockIn = \Carbon\Carbon::parse($attendance->date . ' ' . $attendance->clock_in);
+                    $clockOut = \Carbon\Carbon::parse($attendance->date . ' ' . $attendance->clock_out);
+                    if ($clockOut->lessThan($clockIn)) {
+                        $clockOut->addDay();
                     }
+                    $diff = $clockIn->diff($clockOut);
                     $timeline = $diff->h . ' hours ' . $diff->i . ' minutes';
                 } catch (\Exception $e) {
                     $timeline = '--:--';

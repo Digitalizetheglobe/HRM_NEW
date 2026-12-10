@@ -44,6 +44,27 @@ class AttendanceEmployee extends Model
     }
 
     /**
+     * Automatic break deduction for daily work updates:
+     * 30 minutes on Saturday, 45 minutes on Monday–Friday (and Sunday).
+     */
+    public static function workUpdateBreakMinutes(string $date): int
+    {
+        return \Carbon\Carbon::parse($date)->dayOfWeek === \Carbon\Carbon::SATURDAY ? 30 : 45;
+    }
+
+    /**
+     * Net minutes required/available for daily work update after automatic break deduction.
+     */
+    public static function netWorkUpdateMinutes(int $rawMinutes, string $date): int
+    {
+        if ($rawMinutes <= 0) {
+            return 0;
+        }
+
+        return max($rawMinutes - self::workUpdateBreakMinutes($date), 0);
+    }
+
+    /**
      * Past days with Punch In and no Punch Out are saved as Half Day.
      * Weekday clock out is punch in plus 5 hours. Saturday is plus 3 hours.
      */

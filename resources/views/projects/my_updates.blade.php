@@ -261,6 +261,12 @@
                         $ahLabel = ($ahH > 0 && $ahM > 0) ? $ahH.'h '.$ahM.'min' : ($ahH > 0 ? $ahH.'h' : $ahM.'min');
                     @endphp
                     <h3 style="margin:0; font-size:1.5rem; font-weight:800; color:#1e293b;">{{ $ahLabel }}</h3>
+                    @php
+                        $breakCaption = ($startDate && $endDate && $startDate === $endDate)
+                            ? __('Break: :min min deducted', ['min' => \App\Models\AttendanceEmployee::workUpdateBreakMinutes($startDate)])
+                            : __('Break deducted per day');
+                    @endphp
+                    <small style="font-size:0.72rem; color:#64748b; font-weight:600;">{{ $breakCaption }}</small>
                 </div>
             </div>
         </div>
@@ -1301,6 +1307,10 @@
             var res = await fetch(url, { headers: { 'Accept': 'application/json' } });
             var data = await res.json();
 
+            var breakSuffix = (typeof data.break_minutes === 'number' && data.break_minutes > 0)
+                ? ' (' + data.break_minutes + ' min break deducted)'
+                : '';
+
             if (data.found && data.punched_out) {
                 isDayPunchedOut = true;
                 var left = typeof data.remaining_minutes === 'number' ? data.remaining_minutes : data.total_minutes;
@@ -1309,16 +1319,16 @@
                 if (hintEl) {
                     if ((data.overtime_minutes || 0) > 0) {
                         hintEl.style.color = '#b91c1c';
-                        hintEl.textContent = 'Punch In: ' + data.clock_in + ' • Punch Out: ' + data.clock_out + ' • Already logged ' + formatMinsToHM(data.logged_minutes) + ' • Exceeded by ' + formatMinsToHM(data.overtime_minutes);
+                        hintEl.textContent = 'Punch In: ' + data.clock_in + ' • Punch Out: ' + data.clock_out + breakSuffix + ' • Already logged ' + formatMinsToHM(data.logged_minutes) + ' • Exceeded by ' + formatMinsToHM(data.overtime_minutes);
                     } else if (left <= 0) {
                         hintEl.style.color = '#0369a1';
-                        hintEl.textContent = 'Punch In: ' + data.clock_in + ' • Punch Out: ' + data.clock_out + ' • This day is filled. Edit a row if you need to change it.';
+                        hintEl.textContent = 'Punch In: ' + data.clock_in + ' • Punch Out: ' + data.clock_out + breakSuffix + ' • This day is filled. Edit a row if you need to change it.';
                     } else if ((data.logged_minutes || 0) > 0) {
                         hintEl.style.color = '#0369a1';
-                        hintEl.textContent = 'Punch In: ' + data.clock_in + ' • Punch Out: ' + data.clock_out + ' • Already filled ' + formatMinsToHM(data.logged_minutes) + ' • Fill ' + formatMinsToHM(left);
+                        hintEl.textContent = 'Punch In: ' + data.clock_in + ' • Punch Out: ' + data.clock_out + breakSuffix + ' • Already filled ' + formatMinsToHM(data.logged_minutes) + ' • Fill ' + formatMinsToHM(left);
                     } else {
                         hintEl.style.color = '#059669';
-                        hintEl.textContent = 'Punch In: ' + data.clock_in + ' • Punch Out: ' + data.clock_out + ' • Fill ' + formatMinsToHM(left);
+                        hintEl.textContent = 'Punch In: ' + data.clock_in + ' • Punch Out: ' + data.clock_out + breakSuffix + ' • Fill ' + formatMinsToHM(left);
                     }
                 }
             } else if (data.found && !data.punched_out) {
@@ -1329,7 +1339,7 @@
                 setDayDuration(elapsed);
                 if (hintEl) {
                     hintEl.style.color = '#0369a1';
-                    hintEl.textContent = 'Punched In at ' + data.clock_in + ' (Working) • You can log up to ' + formatMinsToHM(elapsed) + ' so far.';
+                    hintEl.textContent = 'Punched In at ' + data.clock_in + ' (Working)' + breakSuffix + ' • You can log up to ' + formatMinsToHM(elapsed) + ' so far.';
                 }
             } else {
                 isDayPunchedOut = true;
