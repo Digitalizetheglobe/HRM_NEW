@@ -534,6 +534,27 @@ function calculateCurrentHours(data) {
 let currentWeekDate = null;
 let currentMonth = null;
 
+function buildOvertimeBar(hoursCompleted, totalHours) {
+    if (totalHours <= 0 || hoursCompleted <= totalHours) return '';
+    const otHours = hoursCompleted - totalHours;
+    const otH = Math.floor(otHours);
+    const otM = Math.round((otHours - otH) * 60);
+    const otPct = (otHours / totalHours) * 100;
+    return `
+        <div class="overtime-progress-wrap mt-2">
+            <div class="d-flex justify-content-between align-items-center mb-1">
+                <small class="fw-semibold" style="color:#d97706;">
+                    <i class="fas fa-bolt me-1"></i>Overtime: +${otH}h ${otM}m
+                </small>
+                <span class="badge" style="background:#fef3c7;color:#b45309;font-weight:700;">+${otPct.toFixed(1)}%</span>
+            </div>
+            <div class="progress" style="height: 10px; border-radius: 999px; background:#fef3c7;">
+                <div class="progress-bar" role="progressbar" style="width: ${Math.min(otPct, 100)}%; background:#f59e0b; border-radius:999px;"></div>
+            </div>
+        </div>
+    `;
+}
+
 // Function to update progress bar in real-time (smooth, no interruptions)
 function updateProgressBarRealTime() {
     if (!currentAttendanceData || !currentFilterType) return;
@@ -625,9 +646,11 @@ function updateProgressBarRealTime() {
         } else {
             progressBar.className = 'progress-bar bg-primary';
             progressBar.style.backgroundColor = '';
-            badge.className = 'badge bg-primary';
-            badge.style.backgroundColor = '';
-            if (hoursCompleted >= totalHours) badge.style.color = '#fff';
+            if (badge) {
+                badge.className = 'badge bg-primary';
+                badge.style.backgroundColor = '';
+                if (hoursCompleted >= totalHours) badge.style.color = '#fff';
+            }
         }
     }
 
@@ -753,29 +776,6 @@ function updateProgressBarRealTime() {
                     </div>
                 </div>
             `;
-
-
-
-            function buildOvertimeBar(hoursCompleted, totalHours) {
-                if (totalHours <= 0 || hoursCompleted <= totalHours) return '';
-                const otHours = hoursCompleted - totalHours;
-                const otH = Math.floor(otHours);
-                const otM = Math.round((otHours - otH) * 60);
-                const otPct = (otHours / totalHours) * 100;
-                return `
-                    <div class="overtime-progress-wrap mt-2">
-                        <div class="d-flex justify-content-between align-items-center mb-1">
-                            <small class="fw-semibold" style="color:#d97706;">
-                                <i class="fas fa-bolt me-1"></i>Overtime: +${otH}h ${otM}m
-                            </small>
-                            <span class="badge" style="background:#fef3c7;color:#b45309;font-weight:700;">+${otPct.toFixed(1)}%</span>
-                        </div>
-                        <div class="progress" style="height: 10px; border-radius: 999px; background:#fef3c7;">
-                            <div class="progress-bar" role="progressbar" style="width: ${Math.min(otPct, 100)}%; background:#f59e0b; border-radius:999px;"></div>
-                        </div>
-                    </div>
-                `;
-            }
 
             if (filterType === 'today' || filterType === 'date') {
                 // Check if late punch-in

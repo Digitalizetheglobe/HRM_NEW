@@ -2556,24 +2556,28 @@ namespace App\Http\Controllers;
                     $current->addDay();
                 }
     
+                $todayDateStr = \Carbon\Carbon::today($tz)->format('Y-m-d');
                 $todayAttendance = \App\Models\AttendanceEmployee::where('employee_id', $employeeId)
-                    ->where('date', \Carbon\Carbon::today()->format('Y-m-d'))
+                    ->where('date', $todayDateStr)
                     ->first();
                 
                 $todayHours = 0;
                 $todayClockIn = null;
                 $todayClockOut = null;
+                $todayInPeriod = $todayDateStr >= $startOfWeek->format('Y-m-d') && $todayDateStr <= $endOfWeek->format('Y-m-d');
                 
                 if ($todayAttendance && $todayAttendance->clock_in && $todayAttendance->clock_in != '00:00:00') {
-                    $todayClockIn = \Carbon\Carbon::parse($todayAttendance->date . ' ' . $todayAttendance->clock_in)->format('h:i A');
+                    $todayClockIn = \Carbon\Carbon::parse($todayAttendance->date . ' ' . $todayAttendance->clock_in, $tz)->format('h:i A');
+                    $clockInTime = \Carbon\Carbon::parse($todayAttendance->date . ' ' . $todayAttendance->clock_in, $tz);
                     if ($todayAttendance->clock_out && $todayAttendance->clock_out != '00:00:00') {
-                        $todayClockOut = \Carbon\Carbon::parse($todayAttendance->date . ' ' . $todayAttendance->clock_out)->format('h:i A');
-                        $clockInTime = \Carbon\Carbon::parse($todayAttendance->date . ' ' . $todayAttendance->clock_in);
-                        $clockOutTime = \Carbon\Carbon::parse($todayAttendance->date . ' ' . $todayAttendance->clock_out);
+                        $todayClockOut = \Carbon\Carbon::parse($todayAttendance->date . ' ' . $todayAttendance->clock_out, $tz)->format('h:i A');
+                        $clockOutTime = \Carbon\Carbon::parse($todayAttendance->date . ' ' . $todayAttendance->clock_out, $tz);
                         if ($clockOutTime->lt($clockInTime)) {
                             $clockOutTime->addDay();
                         }
-                        $todayHours = (int) $clockInTime->diffInMinutes($clockOutTime, true) / 60;
+                        $todayHours = $todayInPeriod ? ($clockInTime->diffInSeconds($clockOutTime, true) / 3600) : 0;
+                    } elseif ($todayInPeriod) {
+                        $todayHours = $clockInTime->diffInSeconds(\Carbon\Carbon::now($tz), true) / 3600;
                     }
                 }
                 
@@ -2715,24 +2719,28 @@ namespace App\Http\Controllers;
                     $current->addDay();
                 }
     
+                $todayDateStr = \Carbon\Carbon::today($tz)->format('Y-m-d');
                 $todayAttendance = \App\Models\AttendanceEmployee::where('employee_id', $employeeId)
-                    ->where('date', \Carbon\Carbon::today()->format('Y-m-d'))
+                    ->where('date', $todayDateStr)
                     ->first();
                 
                 $todayHours = 0;
                 $todayClockIn = null;
                 $todayClockOut = null;
+                $todayInPeriod = $todayDateStr >= $startOfMonth->format('Y-m-d') && $todayDateStr <= $endOfMonth->format('Y-m-d');
                 
                 if ($todayAttendance && $todayAttendance->clock_in && $todayAttendance->clock_in != '00:00:00') {
-                    $todayClockIn = \Carbon\Carbon::parse($todayAttendance->date . ' ' . $todayAttendance->clock_in)->format('h:i A');
+                    $todayClockIn = \Carbon\Carbon::parse($todayAttendance->date . ' ' . $todayAttendance->clock_in, $tz)->format('h:i A');
+                    $clockInTime = \Carbon\Carbon::parse($todayAttendance->date . ' ' . $todayAttendance->clock_in, $tz);
                     if ($todayAttendance->clock_out && $todayAttendance->clock_out != '00:00:00') {
-                        $todayClockOut = \Carbon\Carbon::parse($todayAttendance->date . ' ' . $todayAttendance->clock_out)->format('h:i A');
-                        $clockInTime = \Carbon\Carbon::parse($todayAttendance->date . ' ' . $todayAttendance->clock_in);
-                        $clockOutTime = \Carbon\Carbon::parse($todayAttendance->date . ' ' . $todayAttendance->clock_out);
+                        $todayClockOut = \Carbon\Carbon::parse($todayAttendance->date . ' ' . $todayAttendance->clock_out, $tz)->format('h:i A');
+                        $clockOutTime = \Carbon\Carbon::parse($todayAttendance->date . ' ' . $todayAttendance->clock_out, $tz);
                         if ($clockOutTime->lt($clockInTime)) {
                             $clockOutTime->addDay();
                         }
-                        $todayHours = (int) $clockInTime->diffInMinutes($clockOutTime, true) / 60;
+                        $todayHours = $todayInPeriod ? ($clockInTime->diffInSeconds($clockOutTime, true) / 3600) : 0;
+                    } elseif ($todayInPeriod) {
+                        $todayHours = $clockInTime->diffInSeconds(\Carbon\Carbon::now($tz), true) / 3600;
                     }
                 }
                 
