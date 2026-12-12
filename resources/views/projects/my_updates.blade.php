@@ -203,6 +203,14 @@
     .hrm-filter-btn-primary:hover { background: #1e40af; color: #fff; }
     .hrm-filter-btn-danger { background: #ef4444; color: #fff; }
     .hrm-filter-btn-danger:hover { background: #dc2626; color: #fff; }
+    .hrm-export-pdf-btn {
+        height: 40px; padding: 0 14px; border-radius: 10px;
+        border: 1px solid #fecaca; background: #fef2f2; color: #b91c1c;
+        display: inline-flex; align-items: center; gap: 6px;
+        font-size: 0.8rem; font-weight: 700; text-decoration: none;
+        transition: all 0.2s; flex-shrink: 0; white-space: nowrap;
+    }
+    .hrm-export-pdf-btn:hover { background: #dc2626; color: #fff; border-color: #dc2626; }
 
     /* Mobile Responsiveness */
     @media (max-width: 768px) {
@@ -238,14 +246,22 @@
         </div>
         <div class="col-md-8 text-md-end mt-3 mt-md-0">
             <form action="{{ route('projects.my_updates') }}" method="GET" class="d-inline-flex align-items-center gap-2 flex-wrap justify-content-end">
-                <input type="date" name="start_date" class="hrm-modal-input hrm-date-filter" value="{{ $startDate }}" onclick="this.showPicker()" required>
+                <input type="date" name="start_date" id="filter_start_date" class="hrm-modal-input hrm-date-filter" value="{{ $startDate }}" onclick="this.showPicker()" required>
                 <span class="text-muted hrm-to-label">{{ __('to') }}</span>
-                <input type="date" name="end_date" class="hrm-modal-input hrm-date-filter" value="{{ $endDate }}" onclick="this.showPicker()" required>
+                <input type="date" name="end_date" id="filter_end_date" class="hrm-modal-input hrm-date-filter" value="{{ $endDate }}" onclick="this.showPicker()" required>
                 <button type="submit" class="hrm-filter-btn hrm-filter-btn-primary" data-bs-toggle="tooltip" title="{{ __('Filter') }}">
                     <i class="ti ti-filter"></i>
                 </button>
                 <a href="{{ route('projects.my_updates') }}" class="hrm-filter-btn hrm-filter-btn-danger" data-bs-toggle="tooltip" title="{{ __('Reset') }}">
                     <i class="ti ti-refresh"></i>
+                </a>
+                <a href="{{ route('projects.my_updates.export_pdf', ['start_date' => $startDate, 'end_date' => $endDate]) }}"
+                   id="exportDailyWorkPdfBtn"
+                   class="hrm-export-pdf-btn"
+                   data-base-url="{{ route('projects.my_updates.export_pdf') }}"
+                   data-bs-toggle="tooltip"
+                   title="{{ __('Export filtered data as PDF') }}">
+                    <i class="ti ti-file-type-pdf"></i> {{ __('Export PDF') }}
                 </a>
             </form>
         </div>
@@ -1474,6 +1490,15 @@ function switchTab(evt, tabId) {
 }
 
 $(document).ready(function() {
+    $('#exportDailyWorkPdfBtn').on('click', function() {
+        var baseUrl = $(this).data('base-url');
+        var s = $('#filter_start_date').val() || '';
+        var e = $('#filter_end_date').val() || '';
+        if (baseUrl) {
+            $(this).attr('href', baseUrl + '?start_date=' + encodeURIComponent(s) + '&end_date=' + encodeURIComponent(e));
+        }
+    });
+
     let hasNewEntries = false;
 
     $('#projectUpdateForm, #generalTaskForm').on('submit', function(e) {

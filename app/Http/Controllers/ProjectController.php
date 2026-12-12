@@ -455,6 +455,30 @@ class ProjectController extends Controller
 
     public function myUpdates(Request $request)
     {
+        $data = $this->buildMyUpdatesData($request);
+        return view('projects.my_updates', $data);
+    }
+
+    public function exportMyUpdatesPdf(Request $request)
+    {
+        $data = $this->buildMyUpdatesData($request, true);
+        $employee = \Auth::user()->employee;
+        if ($employee) {
+            $employee->load(['department', 'designation']);
+        }
+        $data['employee'] = $employee;
+        $data['user'] = \Auth::user();
+        $data['companyName'] = \App\Models\Utility::getValByName('company_name') ?: config('app.name', 'HRM');
+
+        $safeEmp = preg_replace('/[^a-zA-Z0-9_-]+/', '_', trim((string) ($employee->name ?? \Auth::user()->name ?? 'employee')));
+        $filename = 'Daily_Work_' . trim($safeEmp, '_') . '_' . $data['startDate'] . '_to_' . $data['endDate'] . '.pdf';
+
+        $pdf = \Barryvdh\DomPDF\Facade\Pdf::loadView('projects.my_updates_pdf', $data)->setPaper('a4', 'portrait');
+        return $pdf->download($filename);
+    }
+
+    private function buildMyUpdatesData(Request $request, bool $chronological = false): array
+    {
         $employeeId = \Auth::user()->employee->id ?? 0;
         $tz = \App\Models\Utility::getValByName('timezone') ?: config('app.timezone', 'Asia/Kolkata');
         $now = \Carbon\Carbon::now($tz);
@@ -463,6 +487,9 @@ class ProjectController extends Controller
 
         $startDate = $request->input('start_date', $today);
         $endDate = $request->input('end_date', $today);
+        if ($startDate && $endDate && $startDate > $endDate) {
+            [$startDate, $endDate] = [$endDate, $startDate];
+        }
 
         $myProjects = \App\Models\Project::with('modules')->orderBy('project_name')->get()
             ->filter(function ($project) use ($employeeId) {
@@ -471,8 +498,14 @@ class ProjectController extends Controller
             })
             ->values();
 
-        $updatesQuery = \App\Models\ProjectDailyUpdate::where('employee_id', $employeeId)->with('project', 'module')->orderBy('work_date', 'desc')->orderBy('created_at', 'desc');
-        $generalTasksQuery = \App\Models\GeneralDailyTask::where('employee_id', $employeeId)->orderBy('work_date', 'desc')->orderBy('created_at', 'desc');
+        $orderDir = $chronological ? 'asc' : 'desc';
+        $updatesQuery = \App\Models\ProjectDailyUpdate::where('employee_id', $employeeId)
+            ->with('project', 'module')
+            ->orderBy('work_date', $orderDir)
+            ->orderBy('created_at', $orderDir);
+        $generalTasksQuery = \App\Models\GeneralDailyTask::where('employee_id', $employeeId)
+            ->orderBy('work_date', $orderDir)
+            ->orderBy('created_at', $orderDir);
 
         if ($startDate && $endDate) {
             $updatesQuery->whereBetween('work_date', [$startDate, $endDate]);
@@ -527,11 +560,11 @@ class ProjectController extends Controller
         $requestedWorkDate = $request->input('work_date');
         $defaultWorkDate = ($requestedWorkDate && $requestedWorkDate <= $maxWorkDate) ? $requestedWorkDate : $maxWorkDate;
 
-        return view('projects.my_updates', compact(
+        return compact(
             'updates', 'generalTasks', 'startDate', 'endDate',
             'totalAvailableHours', 'totalWorkingHours', 'remainingHours', 'myProjects',
             'defaultWorkDate', 'maxWorkDate'
-        ));
+        );
     }
 
     public function create()

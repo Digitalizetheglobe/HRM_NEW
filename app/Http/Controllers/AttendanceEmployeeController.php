@@ -2604,6 +2604,7 @@ namespace App\Http\Controllers;
                 }
 
                 $data = [
+                    'date' => $todayDateStr,
                     'hours_completed' => round($hoursCompleted, 2),
                     'total_hours' => $totalHours,
                     'days_worked' => $daysWorked,
@@ -2767,6 +2768,7 @@ namespace App\Http\Controllers;
                 }
 
                 $data = [
+                    'date' => $todayDateStr,
                     'hours_completed' => round($hoursCompleted, 2),
                     'total_hours' => $totalHours,
                     'days_worked' => $daysWorked,

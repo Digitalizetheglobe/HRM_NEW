@@ -2083,46 +2083,36 @@ function isCurrentPeriod(filterType, data) {
 }
 
 // Function to calculate current hours for today
-function calculateCurrentHours(data) {
+function calculateCurrentHours(data, isSingleDay = true) {
+    const fallbackHours = isSingleDay ? (data.hours_completed || 0) : (data.today_hours || 0);
     if (!data.clock_in || data.clock_in === 'N/A') {
-        return data.hours_completed || 0;
+        return fallbackHours;
     }
     
-    // If already clocked out, return the completed hours
+    // If already clocked out, return the completed hours for today
     if (data.clock_out && data.clock_out !== 'N/A' && data.clock_out !== '00:00:00') {
-        return data.hours_completed || 0;
+        return fallbackHours;
     }
     
-    // Use server-calculated hours if available (more accurate)
-    // Only recalculate if we need real-time updates and the server value seems stale
-    if (data.hours_completed !== undefined && data.hours_completed !== null) {
-        // For real-time calculation, add the difference from last server update
-        // But cap it at a reasonable maximum (e.g., 24 hours for a single day)
-        const maxHoursForDay = 24;
-        const serverHours = data.hours_completed || 0;
-        
-        // If server hours are already calculated and reasonable, use them
-        // Only do real-time calculation if it's today and we want live updates
+    const maxHoursForDay = 24;
+    if (data.clock_in_raw || (data.clock_in && (data.clock_in.includes('AM') || data.clock_in.includes('PM')))) {
         const today = new Date();
-        const todayStr = today.toISOString().split('T')[0];
+        const todayStr = today.getFullYear() + '-' + String(today.getMonth() + 1).padStart(2, '0') + '-' + String(today.getDate()).padStart(2, '0');
         
-        // Calculate from clock_in to now, using the actual attendance date
         try {
             let clockInTime;
-            let clockInDateStr = todayStr; // Default to today
+            let clockInDateStr = data.date || todayStr;
             
-            // Use the attendance date from server if available
-            if (data.date) {
-                clockInDateStr = data.date;
-            }
-            
-            // If we have raw clock_in time (24-hour format), use it for more accurate calculation
             if (data.clock_in_raw) {
-                // Use raw time in format "HH:MM:SS" or "HH:MM"
                 const timeStr = data.clock_in_raw.length >= 5 ? data.clock_in_raw.substring(0, 5) : data.clock_in_raw;
-                clockInTime = new Date(clockInDateStr + 'T' + timeStr + ':00');
+                const parts = timeStr.split(':');
+                const dateParts = clockInDateStr.split('-');
+                if (parts.length >= 2 && dateParts.length === 3) {
+                    clockInTime = new Date(parseInt(dateParts[0]), parseInt(dateParts[1]) - 1, parseInt(dateParts[2]), parseInt(parts[0]), parseInt(parts[1]), 0);
+                } else {
+                    clockInTime = new Date(clockInDateStr + 'T' + timeStr + ':00');
+                }
             } else if (data.clock_in.includes('AM') || data.clock_in.includes('PM')) {
-                // Handle 12-hour format conversion (e.g., "09:30 AM" or "12:19 AM")
                 const timeParts = data.clock_in.match(/(\d+):(\d+)\s*(AM|PM)/i);
                 if (timeParts) {
                     let hours = parseInt(timeParts[1]);
@@ -2132,14 +2122,16 @@ function calculateCurrentHours(data) {
                     if (ampm === 'PM' && hours !== 12) hours += 12;
                     if (ampm === 'AM' && hours === 12) hours = 0;
                     
-                    clockInTime = new Date(clockInDateStr + 'T' + 
-                        String(hours).padStart(2, '0') + ':' + 
-                        String(minutes).padStart(2, '0') + ':00');
+                    const dateParts = clockInDateStr.split('-');
+                    if (dateParts.length === 3) {
+                        clockInTime = new Date(parseInt(dateParts[0]), parseInt(dateParts[1]) - 1, parseInt(dateParts[2]), hours, minutes, 0);
+                    } else {
+                        clockInTime = new Date(clockInDateStr + 'T' + String(hours).padStart(2, '0') + ':' + String(minutes).padStart(2, '0') + ':00');
+                    }
                 } else {
-                    return Math.min(serverHours, maxHoursForDay);
+                    return Math.min(fallbackHours, maxHoursForDay);
                 }
             } else {
-                // Handle 24-hour format (e.g., "09:30:00" or "09:30")
                 clockInTime = new Date(clockInDateStr + 'T' + data.clock_in);
             }
             
@@ -2147,28 +2139,15 @@ function calculateCurrentHours(data) {
             const diffMs = now - clockInTime;
             const diffHours = diffMs / (1000 * 60 * 60);
             
-            // Cap at maximum reasonable hours for a single day (24 hours)
-            // Also, if the calculated hours are way more than server hours, 
-            // it might be a date mismatch - use server hours instead
-            const calculatedHours = Math.max(0, diffHours);
-            
-            // If calculated hours are more than 24, it's likely a date issue
-            // Use server hours instead, or cap at 24
-            if (calculatedHours > maxHoursForDay) {
-                // Likely clocked in yesterday - use server hours or cap
-                return Math.min(serverHours, maxHoursForDay);
+            if (!isNaN(diffHours) && diffHours >= 0 && diffHours <= maxHoursForDay) {
+                return diffHours;
             }
-            
-            // Use the calculated hours, capped at max hours for the day
-            return Math.min(Math.max(calculatedHours, serverHours), maxHoursForDay);
         } catch (e) {
             console.error('Error calculating current hours:', e);
-            return Math.min(serverHours || 0, maxHoursForDay);
         }
     }
     
-    // Fallback: return server hours or 0
-    return Math.min(data.hours_completed || 0, 24);
+    return Math.min(fallbackHours, maxHoursForDay);
 }
 
 // Store the date/month used for weekly/monthly to refresh data
@@ -2200,7 +2179,7 @@ function updateProgressBarRealTime() {
         if (currentAttendanceData.clock_in && 
             (!currentAttendanceData.clock_out || currentAttendanceData.clock_out === 'N/A')) {
             // User is clocked in today, calculate real-time hours
-            const todayHours = calculateCurrentHours(currentAttendanceData);
+            const todayHours = calculateCurrentHours(currentAttendanceData, false);
             const storedTodayHours = currentAttendanceData.today_hours || 0;
             // Replace today's hours with real-time calculation
             hoursCompleted = baseHours - storedTodayHours + todayHours;
@@ -2218,7 +2197,7 @@ function updateProgressBarRealTime() {
         if (currentAttendanceData.clock_in && 
             (!currentAttendanceData.clock_out || currentAttendanceData.clock_out === 'N/A')) {
             // User is clocked in today, calculate real-time hours
-            const todayHours = calculateCurrentHours(currentAttendanceData);
+            const todayHours = calculateCurrentHours(currentAttendanceData, false);
             const storedTodayHours = currentAttendanceData.today_hours || 0;
             // Replace today's hours with real-time calculation
             hoursCompleted = baseHours - storedTodayHours + todayHours;
@@ -2239,13 +2218,9 @@ function updateProgressBarRealTime() {
     const isLate = currentAttendanceData && currentAttendanceData.is_late;
     
     if (hoursText) {
-        if (currentFilterType === 'today' || currentFilterType === 'date') {
-            const h = Math.floor(hoursCompleted);
-            const m = Math.round((hoursCompleted - h) * 60);
-            hoursText.textContent = `${h} hours ${m} minutes / ${totalHours} hours`;
-        } else {
-            hoursText.textContent = `${Math.round(hoursCompleted)}/${totalHours} hours`;
-        }
+        const h = Math.floor(hoursCompleted);
+        const m = Math.round((hoursCompleted - h) * 60);
+        hoursText.textContent = `${h} hours ${m} minutes / ${totalHours} hours`;
     }
     
     if (badge) {
@@ -2270,15 +2245,17 @@ function updateProgressBarRealTime() {
         } else {
             progressBar.className = 'progress-bar bg-primary';
             progressBar.style.backgroundColor = '';
-            badge.className = 'badge bg-primary';
-            badge.style.backgroundColor = '';
-            if (hoursCompleted >= totalHours) badge.style.color = '#fff';
+            if (badge) {
+                badge.className = 'badge bg-primary';
+                badge.style.backgroundColor = '';
+                if (hoursCompleted >= totalHours) badge.style.color = '#fff';
+            }
         }
     }
 
     const overtimeContainer = contentDiv.querySelector('#overtimeContainer');
     if (overtimeContainer) {
-        overtimeContainer.innerHTML = buildOvertimeBar(hoursCompleted, totalHours, currentFilterType === 'weekly' || currentFilterType === 'monthly');
+        overtimeContainer.innerHTML = buildOvertimeBar(hoursCompleted, totalHours, false);
     }
     
     // Update hours completed label to show "(Late Punch-In)" if late
@@ -2418,18 +2395,20 @@ function updateProgressBarRealTime() {
                 }
             } else if (filterType === 'weekly') {
                 // Weekly view - show hours completed with progress bar, Days Worked and Week Period
-                const hoursCompleted = Math.round(data.hours_completed || 0);
-                const totalHours = Math.round(data.total_hours || 0);
+                const hoursCompleted = data.hours_completed || 0;
+                const totalHours = data.total_hours || 0;
                 const percentage = data.percentage || 0;
                 const mainPct = Math.min(percentage, 100);
-                const overtimeHtml = buildOvertimeBar(hoursCompleted, totalHours, true);
+                const overtimeHtml = buildOvertimeBar(hoursCompleted, totalHours, false);
+                const wh = Math.floor(hoursCompleted);
+                const wm = Math.round((hoursCompleted - wh) * 60);
                 
                 html = `
                     <div class="attendance-detail">
                         <div class="mb-3">
                             <h6 class="text-muted mb-2">Hours Completed</h6>
                             <div class="d-flex justify-content-between align-items-center mb-2">
-                                <span class="h5 mb-0">${hoursCompleted}/${totalHours} hours</span>
+                                <span class="h5 mb-0">${wh} hours ${wm} minutes / ${totalHours} hours</span>
                                 <span class="badge bg-primary">${mainPct.toFixed(1)}%</span>
                             </div>
                             <div class="progress" style="height: 12px; border-radius: 999px; background: #e2e8f0;">
@@ -2482,18 +2461,20 @@ function updateProgressBarRealTime() {
                 }, 100);
             } else if (filterType === 'monthly') {
                 // Monthly view - show hours completed with progress bar, Days Worked and Month Name
-                const hoursCompleted = Math.round(data.hours_completed || 0);
-                const totalHours = Math.round(data.total_hours || 0);
+                const hoursCompleted = data.hours_completed || 0;
+                const totalHours = data.total_hours || 0;
                 const percentage = data.percentage || 0;
                 const mainPct = Math.min(percentage, 100);
-                const overtimeHtml = buildOvertimeBar(hoursCompleted, totalHours, true);
+                const overtimeHtml = buildOvertimeBar(hoursCompleted, totalHours, false);
+                const mh = Math.floor(hoursCompleted);
+                const mm = Math.round((hoursCompleted - mh) * 60);
                 
                 html = `
                     <div class="attendance-detail">
                         <div class="mb-3">
                             <h6 class="text-muted mb-2">Hours Completed</h6>
                             <div class="d-flex justify-content-between align-items-center mb-2">
-                                <span class="h5 mb-0">${hoursCompleted}/${totalHours} hours</span>
+                                <span class="h5 mb-0">${mh} hours ${mm} minutes / ${totalHours} hours</span>
                                 <span class="badge bg-primary">${mainPct.toFixed(1)}%</span>
                             </div>
                             <div class="progress" style="height: 12px; border-radius: 999px; background: #e2e8f0;">

@@ -375,6 +375,7 @@ Route::middleware(['auth', 'XSS'])->group(function () {
     // Employee Routes
     Route::get('/my-projects', [ProjectController::class, 'myProjects'])->name('projects.my_projects');
     Route::get('/my-daily-updates', [ProjectController::class, 'myUpdates'])->name('projects.my_updates');
+    Route::get('/my-daily-updates/export-pdf', [ProjectController::class, 'exportMyUpdatesPdf'])->name('projects.my_updates.export_pdf');
     
     // Daily Updates
     Route::post('/projects/{project}/updates', [\App\Http\Controllers\ProjectDailyUpdateController::class, 'store'])->name('project-updates.store');
